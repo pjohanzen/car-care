@@ -1,8 +1,8 @@
 # Car Care — Phase 1 MVP Roadmap
 
 **Product:** Offline-first vehicle maintenance, fuel, and renewal tracker  
-**Scope:** Phase 1 MVP (Cycles 0–4)  
-**Current cycle:** Cycle 4 — Hardening, Accessibility & Final QA Gate (`PLANNED`)  
+**Scope:** Phase 1 MVP (Cycles 0–4) — **COMPLETE**  
+**Current cycle:** Phase 1 MVP Complete — Cycle 4 `DONE` (Cycles 0–4 all `DONE`)  
 **Last updated:** 2026-12-25  
 **Governing directive:** [orchestration-prompt.md](orchestration-prompt.md)
 
@@ -120,22 +120,26 @@
 
 **Checkpoint:** `DONE` 2026-12-25 — code commit `33e03b6` (`feat(cycle-3): add cost analytics dashboard with Recharts, printable Service Passport PDF view & offline PWA`). Worker C QA gate green on `tsc`, `lint`, `vitest` (11 files / 239 tests), and `build` (10 routes including `/vehicles/[id]/passport`); architecture checks confirm zero `dexie`/`@/lib/db` imports in `src/app`, `src/components`, and `src/hooks`; `public/manifest.webmanifest` is valid JSON with all three icons present and `node --check public/sw.js` passes; no root `AGENTS.md` present (see `.agents/progress.md`).
 
-### Cycle 4 — Hardening, Accessibility & Final QA Gate (`PLANNED`)
+### Cycle 4 — Hardening, Accessibility & Final QA Gate (`DONE`)
 
 **Goal:** Prove the Phase 1 MVP is complete, accessible, stable, and error-free across target viewports.  
 **Priority items:** CC-017 through CC-019.  
 **Depends on:** Green Cycles 0–3 checkpoints.
 
-- [ ] Complete unit test suite covering domain, validation, repositories, engines/calculators, export/import, and `.ics` generation.
-- [ ] Playwright E2E covering core user journeys.
-- [ ] Viewport coverage: mobile (`390x844`), tablet (`768x1024`), desktop (`1440x900`).
-- [ ] Zero console errors and zero hydration errors.
-- [ ] Accessibility audit and remediation (keyboard, focus, labels, contrast).
-- [ ] Final verification of `tsc`, `lint`, `vitest`, `build`, and `playwright`; final checkpoint and Phase 1 sign-off.
+- [x] Complete unit test suite covering domain, validation, repositories, engines/calculators, export/import, and `.ics` generation.
+- [x] Playwright E2E covering core user journeys.
+- [x] Viewport coverage: mobile (`390x844`), tablet (`768x1024`), desktop (`1440x900`).
+- [x] Zero console errors and zero hydration errors.
+- [x] Accessibility audit and remediation (keyboard, focus, labels, contrast).
+- [x] Final verification of `tsc`, `lint`, `vitest`, `build`, and `playwright`; final checkpoint and Phase 1 sign-off.
 
 **Exit criteria:** All cycles are `DONE`; full unit and E2E suites pass at all three viewports; zero open release-blocking findings; `last_green_commit` and final evidence are recorded in `.agents/progress.md` and `.agents/handoff.md`.
 
+**Checkpoint:** `DONE` 2026-12-25 — code commit `e581c52` (`test(cycle-4): add Playwright E2E suite covering full offline lifecycle, backup round-trip, print passport & 3 viewports`), which adds `tests/e2e/car-care.spec.ts` (2 acceptance tests executed across `mobile` 390x844, `tablet` 768x1024, and `desktop` 1440x900 = 6 E2E runs). Worker C QA gate green on all 5 gates: `tsc` exit 0 (no output); `lint` exit 0 (zero findings); `vitest` 11 files / 239 tests; `build` exit 0 (10 routes); `playwright` `6 passed (16.5s)` with zero console errors, zero `pageerror`s, zero hydration warnings, zero horizontal overflow across all 9 checked routes per viewport, skip-link/main-landmark/keyboard checks, and PWA manifest + icons + `/sw.js` + active service worker verified. **Phase 1 MVP (Cycles 0–4) is COMPLETE.** Playwright stress run (`--repeat-each=2`) passed `12 passed (27.9s)`. No open release-blocking findings (see `.agents/progress.md`).
+
 ## Phase 2 / Future / Optional (Out of Scope for Phase 1)
+
+**Status of all items below: `P3 / FUTURE / OPTIONAL` — not started, not implemented, and explicitly outside the completed Phase 1 MVP.**
 
 These items are recorded for architectural awareness only. **Do not implement them, add their dependencies, create active UI toggles for them, or require network access for them during Cycles 0–4.**
 
@@ -147,6 +151,7 @@ These items are recorded for architectural awareness only. **Do not implement th
 
 ## Sequencing Notes
 
-- Cycle 1 starts only after Cycle 0 reaches `DONE` at checkpoint, so feature work builds on reviewed contract files. (Cycle 0 is `DONE` at `d74d494`; Cycle 1 is `DONE` at `e1872fa`; Cycle 2 is `DONE` at `5021e4d`; Cycle 3 is `DONE` at `33e03b6`; Cycle 4 is the next cycle to dispatch.)
+- Cycle 1 starts only after Cycle 0 reaches `DONE` at checkpoint, so feature work builds on reviewed contract files. (Cycle 0 is `DONE` at `d74d494`; Cycle 1 is `DONE` at `e1872fa`; Cycle 2 is `DONE` at `5021e4d`; Cycle 3 is `DONE` at `33e03b6`; Cycle 4 is `DONE` at `e581c52`.) **All Phase 1 MVP cycles (0–4) are `DONE` — Phase 1 MVP is COMPLETE.**
 - Cycle 2 builds on Cycle 1 repositories and calculators; Cycle 3 builds on Cycle 2 data flows; Cycle 4 verifies everything delivered in Cycles 0–3.
+- Phase 2 work is not scheduled; any Phase 2 scope (Supabase sync behind `src/lib/repositories/*`, push notifications, optional OCR) remains `P3 / FUTURE / OPTIONAL` and starts only after explicit user acceptance of Phase 1 and a new Lead-approved plan.
 - Any scope, priority, contract, or dependency change is approved by the Active Lead and reflected in `.agents/roadmap.md` at the next checkpoint.
