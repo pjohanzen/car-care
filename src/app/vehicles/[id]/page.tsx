@@ -17,6 +17,7 @@ import {
   Info,
   Loader2,
   Pencil,
+  Printer,
   ShieldCheck,
   Trash2,
   TriangleAlert,
@@ -721,6 +722,14 @@ function VehicleHub({ vehicleId }: { vehicleId: string }) {
                 {restoring ? 'Restoring…' : 'Restore Vehicle'}
               </button>
             ) : null}
+            <Link
+              href={`/vehicles/${vehicle.id}/passport`}
+              className="cc-btn cc-btn-secondary px-3"
+              title="Open the printable Service Passport (Print / Save as PDF)"
+            >
+              <Printer className="h-4 w-4" aria-hidden="true" />
+              Service Passport
+            </Link>
             <button type="button" className="cc-btn cc-btn-secondary px-3" onClick={() => setEditOpen(true)}>
               <Pencil className="h-4 w-4" aria-hidden="true" />
               Edit Vehicle
@@ -806,7 +815,7 @@ function VehicleHub({ vehicleId }: { vehicleId: string }) {
                   Maintenance Schedule
                 </h2>
                 <p className="mt-0.5 text-sm leading-6 text-slate-600">
-                  Whichever comes first — odometer or calendar. Full schedule editing arrives in Cycle 2.
+                  Whichever comes first — odometer or calendar. Open Maintenance to add or edit items.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -827,8 +836,8 @@ function VehicleHub({ vehicleId }: { vehicleId: string }) {
                 </span>
                 <h3 className="mt-3 text-sm font-semibold text-slate-900">No maintenance schedule yet</h3>
                 <p className="mx-auto mt-1 max-w-sm text-sm leading-6 text-slate-600">
-                  Starter schedules are applied when you add a vehicle — this one doesn’t have any items.
-                  Custom intervals can be added once the Maintenance page ships in Cycle 2.
+                  Starter schedules are applied when you add a vehicle — this one doesn’t have any
+                  items yet. Add custom intervals on the Maintenance page.
                 </p>
                 <Link
                   href={`/maintenance?vehicleId=${vehicle.id}`}
@@ -889,7 +898,7 @@ function VehicleHub({ vehicleId }: { vehicleId: string }) {
                           <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                           <span>
                             No last-done baseline recorded yet, so this item isn’t counting down. Add a
-                            last-done date and odometer in Cycle 2’s schedule editor to activate it.
+                            last-done date and odometer from the Maintenance page to activate it.
                           </span>
                         </p>
                       ) : null}

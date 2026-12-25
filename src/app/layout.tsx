@@ -8,12 +8,22 @@ export const metadata: Metadata = {
   },
   description:
     'Track maintenance schedules, service history, fuel efficiency, renewals, and documents for your vehicles — offline-first and private to this device.',
+  manifest: '/manifest.webmanifest',
+  icons: {
+    icon: '/icons/icon.svg',
+    apple: '/icons/icon-192.png',
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'Car Care',
+  },
 };
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#ffffff',
+  themeColor: '#0369a1',
 };
 
 export default function RootLayout({

@@ -1,12 +1,14 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   CarFront,
   CheckCircle2,
   ChevronRight,
+  ClipboardList,
   Clock,
+  FileText,
   Plus,
   Settings,
   ShieldCheck,
@@ -14,10 +16,12 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { AppShell, PageHeader } from '@/components/layout/AppShell';
+import { CostAnalyticsSection } from '@/components/dashboard/CostAnalyticsSection';
 import { VEHICLE_TYPE_META } from '@/components/garage/VehicleCard';
 import { EmptyState, ErrorNotice, LoadingRegion, Skeleton } from '@/components/ui/EmptyState';
 import { Badge, StatusBadge } from '@/components/ui/StatusBadge';
 import { useCarCareData } from '@/hooks/useCarCareData';
+import { computeCostAnalytics } from '@/lib/domain/cost-analytics';
 import { formatDistance, todayIsoDate } from '@/lib/domain/formatters';
 import { evaluateRenewal, evaluateVehicleMaintenance } from '@/lib/domain/reminder-engine';
 import type {
@@ -60,10 +64,14 @@ interface AttentionEntry {
   kind: 'maintenance' | 'renewal';
   status: ReminderStatus;
   vehicle: Vehicle;
+  /** Set for maintenance entries so "Log Service" can pre-fill the item. */
+  maintenanceItemId?: string;
   title: string;
   subtitle: string;
   dueText: string;
   remainingText: string;
+  actionHref: string;
+  actionLabel: string;
   sortKey: number;
 }
 
@@ -146,15 +154,19 @@ function buildAttentionQueue(
     const items = maintenanceItems.filter((item) => item.vehicleId === vehicle.id && item.isActive);
     for (const evaluation of evaluateVehicleMaintenance(items, vehicle, settings, today)) {
       if (evaluation.status === 'OK') continue;
+      const itemId = evaluation.item.id;
       entries.push({
-        id: `maintenance-${evaluation.item.id}`,
+        id: `maintenance-${itemId}`,
         kind: 'maintenance',
         status: evaluation.status,
         vehicle,
+        maintenanceItemId: itemId,
         title: evaluation.item.name,
         subtitle: `${vehicle.name} · ${CATEGORY_LABELS[evaluation.item.category] ?? 'Maintenance'}`,
         dueText: describeMaintenanceDue(evaluation, vehicle.distanceUnit),
         remainingText: describeMaintenanceRemaining(evaluation, vehicle.distanceUnit),
+        actionHref: `/service?new=1&vehicleId=${encodeURIComponent(vehicle.id)}&maintenanceItemId=${encodeURIComponent(itemId)}`,
+        actionLabel: 'Log Service',
         sortKey: urgencyKey(evaluation.remainingDays, evaluation.remainingDistance),
       });
     }
@@ -171,6 +183,8 @@ function buildAttentionQueue(
         subtitle: `${vehicle.name} · ${RENEWAL_TYPE_LABELS[renewal.type] ?? 'Renewal'}`,
         dueText: formatDateLabel(renewal.expiryDate),
         remainingText: describeRenewalRemaining(evaluation),
+        actionHref: `/renewals?vehicleId=${encodeURIComponent(vehicle.id)}`,
+        actionLabel: 'View Renewal',
         sortKey: urgencyKey(evaluation.remainingDays, null),
       });
     }
@@ -243,42 +257,57 @@ function OverviewVehicleCard({
   const TypeIcon = meta.icon;
 
   return (
-    <Link
-      href={`/vehicles/${vehicle.id}`}
-      className="cc-card group flex flex-col p-4 transition hover:border-sky-300 hover:shadow-md"
-    >
-      <div className="flex items-start gap-3">
-        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${meta.iconClass}`}>
-          <TypeIcon className="h-5 w-5" aria-hidden="true" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-slate-900 group-hover:text-sky-800">
-            {vehicle.name}
-          </p>
-          <p className="truncate text-xs text-slate-500">
-            {[vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(' ') || meta.label}
-          </p>
+    <div className="cc-card flex flex-col overflow-hidden transition hover:border-sky-300 hover:shadow-md">
+      <Link href={`/vehicles/${vehicle.id}`} className="group flex flex-col p-4">
+        <div className="flex items-start gap-3">
+          <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${meta.iconClass}`}>
+            <TypeIcon className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold text-slate-900 group-hover:text-sky-800">
+              {vehicle.name}
+            </p>
+            <p className="truncate text-xs text-slate-500">
+              {[vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(' ') || meta.label}
+            </p>
+          </div>
+          <ChevronRight
+            className="mt-1 h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-sky-700"
+            aria-hidden="true"
+          />
         </div>
-        <ChevronRight
-          className="mt-1 h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-sky-700"
-          aria-hidden="true"
-        />
-      </div>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm font-semibold text-slate-800 tabular-nums">
-          {formatDistance(vehicle.currentOdometer, vehicle.distanceUnit)}
-        </span>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {overdue > 0 ? <Badge tone="rose">{overdue} Overdue</Badge> : null}
-          {dueSoon > 0 ? <Badge tone="amber">{dueSoon} Due Soon</Badge> : null}
-          {overdue === 0 && dueSoon === 0 ? (
-            <Badge tone="emerald" icon={CheckCircle2}>
-              {evaluations.length > 0 ? 'All Good' : 'No Schedule'}
-            </Badge>
-          ) : null}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-sm font-semibold text-slate-800 tabular-nums">
+            {formatDistance(vehicle.currentOdometer, vehicle.distanceUnit)}
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {overdue > 0 ? <Badge tone="rose">{overdue} Overdue</Badge> : null}
+            {dueSoon > 0 ? <Badge tone="amber">{dueSoon} Due Soon</Badge> : null}
+            {overdue === 0 && dueSoon === 0 ? (
+              <Badge tone="emerald" icon={CheckCircle2}>
+                {evaluations.length > 0 ? 'All Good' : 'No Schedule'}
+              </Badge>
+            ) : null}
+          </div>
         </div>
+      </Link>
+      <div className="mt-auto grid grid-cols-2 divide-x divide-slate-100 border-t border-slate-100">
+        <Link
+          href={`/vehicles/${vehicle.id}`}
+          className="flex min-h-[44px] items-center justify-center gap-1.5 px-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-sky-800"
+        >
+          <CarFront className="h-3.5 w-3.5" aria-hidden="true" />
+          Vehicle Hub
+        </Link>
+        <Link
+          href={`/vehicles/${vehicle.id}/passport`}
+          className="flex min-h-[44px] items-center justify-center gap-1.5 px-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-sky-800"
+        >
+          <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+          Service Passport
+        </Link>
       </div>
-    </Link>
+    </div>
   );
 }
 
@@ -320,24 +349,96 @@ function EmptyGarage() {
 // ---------------------------------------------------------------------------
 
 export default function OverviewPage() {
-  const { vehicles, archivedVehicles, maintenanceItems, renewals, settings, isLoading, error, refresh } =
-    useCarCareData();
+  const {
+    vehicles,
+    archivedVehicles,
+    maintenanceItems,
+    renewals,
+    fuelLogs,
+    serviceLogsWithDetails,
+    settings,
+    isLoading,
+    error,
+    refresh,
+  } = useCarCareData();
   const today = useMemo(() => todayIsoDate(), []);
+  const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
+
+  // If the selected vehicle is archived or deleted, gracefully fall back to All Vehicles.
+  const activeVehicle = useMemo(
+    () => (selectedVehicleId ? (vehicles.find((vehicle) => vehicle.id === selectedVehicleId) ?? null) : null),
+    [selectedVehicleId, vehicles],
+  );
+  const activeVehicleId = activeVehicle?.id ?? null;
+
+  const scopedVehicles = useMemo(
+    () => (activeVehicle ? [activeVehicle] : vehicles),
+    [activeVehicle, vehicles],
+  );
+
+  const scopedMaintenanceItems = useMemo(
+    () =>
+      activeVehicle
+        ? maintenanceItems.filter((item) => item.vehicleId === activeVehicle.id)
+        : maintenanceItems,
+    [activeVehicle, maintenanceItems],
+  );
+
+  const scopedRenewals = useMemo(
+    () =>
+      activeVehicle ? renewals.filter((renewal) => renewal.vehicleId === activeVehicle.id) : renewals,
+    [activeVehicle, renewals],
+  );
+
+  const scopedFuelLogs = useMemo(
+    () => (activeVehicle ? fuelLogs.filter((log) => log.vehicleId === activeVehicle.id) : fuelLogs),
+    [activeVehicle, fuelLogs],
+  );
+
+  const scopedServiceLogsWithDetails = useMemo(
+    () =>
+      activeVehicle
+        ? serviceLogsWithDetails.filter((entry) => entry.log.vehicleId === activeVehicle.id)
+        : serviceLogsWithDetails,
+    [activeVehicle, serviceLogsWithDetails],
+  );
 
   const queue = useMemo(
-    () => buildAttentionQueue(vehicles, maintenanceItems, renewals, settings, today),
-    [vehicles, maintenanceItems, renewals, settings, today],
+    () => buildAttentionQueue(scopedVehicles, scopedMaintenanceItems, scopedRenewals, settings, today),
+    [scopedVehicles, scopedMaintenanceItems, scopedRenewals, settings, today],
+  );
+
+  const costAnalytics = useMemo(
+    () =>
+      computeCostAnalytics({
+        vehicles: scopedVehicles,
+        serviceLogsWithDetails: scopedServiceLogsWithDetails,
+        fuelLogs: scopedFuelLogs,
+        renewals: scopedRenewals,
+        vehicleId: activeVehicleId,
+        asOfDateIso: today,
+        trendMonths: 6,
+      }),
+    [
+      scopedVehicles,
+      scopedServiceLogsWithDetails,
+      scopedFuelLogs,
+      scopedRenewals,
+      activeVehicleId,
+      today,
+    ],
   );
 
   const overdueTotal = queue.filter((entry) => entry.status === 'OVERDUE').length;
   const dueSoonTotal = queue.filter((entry) => entry.status === 'DUE_SOON').length;
   const renewalAttentionCount = queue.filter((entry) => entry.kind === 'renewal').length;
+  const scopeName = activeVehicle ? activeVehicle.name : 'your garage';
 
   return (
     <AppShell>
       <PageHeader
         title="Overview"
-        description="A live pulse of every vehicle in your garage — what’s overdue, what’s coming up, and what needs a quick look."
+        description="A live pulse of every vehicle in your garage — what’s overdue, what’s coming up, and what it all costs."
         actions={
           vehicles.length > 0 ? (
             <>
@@ -362,15 +463,69 @@ export default function OverviewPage() {
         <EmptyGarage />
       ) : (
         <div className="space-y-6 sm:space-y-8">
-          {/* KPI summary */}
+          {/* Vehicle scope filter */}
+          <section aria-labelledby="vehicle-scope-heading" className="print:hidden">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2
+                id="vehicle-scope-heading"
+                className="mr-1 text-xs font-semibold tracking-wide text-slate-500 uppercase"
+              >
+                View
+              </h2>
+              <div role="group" aria-label="Vehicle scope" className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedVehicleId(null)}
+                  aria-pressed={activeVehicleId === null}
+                  className={`inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition-colors ${
+                    activeVehicleId === null
+                      ? 'border-sky-700 bg-sky-700 text-white shadow-sm'
+                      : 'border-slate-300 bg-white text-slate-700 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-800'
+                  }`}
+                >
+                  <CarFront className="h-4 w-4" aria-hidden="true" />
+                  All Vehicles
+                  <span
+                    className={`rounded-full px-1.5 text-[11px] font-bold tabular-nums ${
+                      activeVehicleId === null ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {vehicles.length}
+                  </span>
+                </button>
+                {vehicles.map((vehicle) => {
+                  const active = activeVehicleId === vehicle.id;
+                  return (
+                    <button
+                      key={vehicle.id}
+                      type="button"
+                      onClick={() => setSelectedVehicleId(vehicle.id)}
+                      aria-pressed={active}
+                      className={`inline-flex min-h-[40px] max-w-full cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition-colors ${
+                        active
+                          ? 'border-sky-700 bg-sky-700 text-white shadow-sm'
+                          : 'border-slate-300 bg-white text-slate-700 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-800'
+                      }`}
+                    >
+                      <span className="truncate">{vehicle.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+
+          {/* Top status summary strip */}
           <section aria-label="Garage summary" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             <StatCard
               label="Active Vehicles"
-              value={vehicles.length}
+              value={scopedVehicles.length}
               hint={
-                archivedVehicles.length > 0
-                  ? `${archivedVehicles.length} archived ${archivedVehicles.length === 1 ? 'vehicle' : 'vehicles'}`
-                  : 'in your active garage'
+                activeVehicle
+                  ? 'in current view'
+                  : archivedVehicles.length > 0
+                    ? `${archivedVehicles.length} archived ${archivedVehicles.length === 1 ? 'vehicle' : 'vehicles'}`
+                    : 'in your active garage'
               }
               icon={CarFront}
               toneClass="bg-sky-50 text-sky-700"
@@ -409,10 +564,10 @@ export default function OverviewPage() {
                   id="attention-queue-heading"
                   className="text-base font-semibold tracking-tight text-slate-900 sm:text-lg"
                 >
-                  Attention Queue
+                  Due Next · Attention Queue
                 </h2>
                 <p className="mt-0.5 text-sm text-slate-600">
-                  Overdue and due-soon maintenance and renewals across your garage, most urgent first.
+                  Overdue and due-soon maintenance and renewals for {scopeName}, most urgent first.
                 </p>
               </div>
               {queue.length > 0 ? (
@@ -432,7 +587,7 @@ export default function OverviewPage() {
                     All clear — nothing overdue or due soon
                   </p>
                   <p className="mt-1 text-sm leading-6 text-slate-600">
-                    Every tracked maintenance item and renewal across your garage is currently in good
+                    Every tracked maintenance item and renewal for {scopeName} is currently in good
                     standing. Keep your odometer readings fresh so it stays that way.
                   </p>
                 </div>
@@ -440,11 +595,11 @@ export default function OverviewPage() {
             ) : (
               <ul className="cc-card divide-y divide-slate-100 overflow-hidden">
                 {queue.map((entry) => (
-                  <li key={entry.id}>
-                    <Link
-                      href={`/vehicles/${entry.vehicle.id}`}
-                      className="flex items-start gap-3 px-4 py-3.5 transition hover:bg-slate-50 sm:px-5"
-                    >
+                  <li
+                    key={entry.id}
+                    className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5"
+                  >
+                    <div className="flex min-w-0 flex-1 items-start gap-3">
                       <span
                         className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
                           entry.status === 'OVERDUE'
@@ -458,16 +613,16 @@ export default function OverviewPage() {
                           <Clock className="h-4 w-4" aria-hidden="true" />
                         )}
                       </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                           <span className="text-sm font-semibold text-slate-900">{entry.title}</span>
                           <StatusBadge status={entry.status} />
                           <Badge tone={entry.kind === 'renewal' ? 'violet' : 'slate'}>
                             {entry.kind === 'renewal' ? 'Renewal' : 'Maintenance'}
                           </Badge>
-                        </span>
-                        <span className="mt-0.5 block text-xs text-slate-500">{entry.subtitle}</span>
-                        <span className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-600">
+                        </div>
+                        <p className="mt-0.5 text-xs text-slate-500">{entry.subtitle}</p>
+                        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-600">
                           <span>
                             Due:{' '}
                             <span className="font-medium text-slate-800 tabular-nums">{entry.dueText}</span>
@@ -483,15 +638,32 @@ export default function OverviewPage() {
                               {entry.remainingText}
                             </span>
                           ) : null}
-                        </span>
-                      </span>
-                      <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                        </div>
+                      </div>
+                    </div>
+                    <Link
+                      href={entry.actionHref}
+                      className="cc-btn cc-btn-primary min-h-[40px] shrink-0 self-start px-3.5 text-xs sm:self-center"
+                    >
+                      {entry.kind === 'maintenance' ? (
+                        <ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : (
+                        <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                      {entry.actionLabel}
                     </Link>
                   </li>
                 ))}
               </ul>
             )}
           </section>
+
+          {/* Cost analytics */}
+          <CostAnalyticsSection
+            summary={costAnalytics}
+            settings={settings}
+            selectedVehicleName={activeVehicle?.name}
+          />
 
           {/* Quick Garage grid */}
           <section aria-labelledby="overview-garage-heading">
@@ -504,7 +676,8 @@ export default function OverviewPage() {
                   Your Garage
                 </h2>
                 <p className="mt-0.5 text-sm text-slate-600">
-                  Jump straight into a vehicle hub for specs, schedule, and history.
+                  Jump into a vehicle hub for specs, schedule, and history — or open its printable
+                  Service Passport.
                 </p>
               </div>
               <Link

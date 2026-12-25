@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Car Care">
+  <rect width="512" height="512" rx="112" fill="#0369a1"/>
+  <circle cx="256" cy="256" r="200" fill="none" stroke="#ffffff" stroke-opacity="0.10" stroke-width="10"/>
+
+  <!-- Wrench -->
+  <g fill="#ffffff">
+    <circle cx="190" cy="124" r="44"/>
+    <rect x="206" y="107" width="182" height="34" rx="17"/>
+  </g>
+  <circle cx="190" cy="124" r="22" fill="#0369a1"/>
+  <rect x="104" y="109" width="72" height="30" rx="7" fill="#0369a1"/>
+  <circle cx="362" cy="124" r="10" fill="#0369a1"/>
+
+  <!-- Car body -->
+  <path
+    fill="#ffffff"
+    d="M 118 340
+       C 108 340 102 332 104 318
+       L 109 296
+       C 111 280 122 271 138 267
+       L 178 257
+       L 212 206
+       C 219 194 230 188 245 188
+       L 318 188
+       C 333 188 344 194 351 206
+       L 384 257
+       L 398 262
+       C 408 266 414 276 414 290
+       L 414 320
+       C 414 332 406 340 394 340
+       Z"
+  />
+
+  <!-- Windows -->
+  <path
+    fill="#0369a1"
+    stroke="#0369a1"
+    stroke-width="10"
+    stroke-linejoin="round"
+    d="M 232 212 L 296 212 L 296 254 L 204 254 Z"
+  />
+  <path
+    fill="#0369a1"
+    stroke="#0369a1"
+    stroke-width="10"
+    stroke-linejoin="round"
+    d="M 314 212 L 338 212 L 370 254 L 314 254 Z"
+  />
+
+  <!-- Wheels -->
+  <circle cx="166" cy="340" r="48" fill="#0369a1"/>
+  <circle cx="166" cy="340" r="36" fill="#ffffff"/>
+  <circle cx="166" cy="340" r="14" fill="#0369a1"/>
+  <circle cx="166" cy="340" r="5" fill="#ffffff"/>
+
+  <circle cx="346" cy="340" r="48" fill="#0369a1"/>
+  <circle cx="346" cy="340" r="36" fill="#ffffff"/>
+  <circle cx="346" cy="340" r="14" fill="#0369a1"/>
+  <circle cx="346" cy="340" r="5" fill="#ffffff"/>
+</svg>

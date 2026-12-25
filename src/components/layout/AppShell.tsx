@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import {
   Car,
   CarFront,
@@ -18,6 +18,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { QuickLogSheet } from '@/components/layout/QuickLogSheet';
+import { PwaRegistrar } from '@/components/pwa/PwaRegistrar';
 import { VehicleFormModal } from '@/components/garage/VehicleFormModal';
 import type { Vehicle } from '@/types/domain';
 
@@ -111,7 +112,7 @@ export function AppShell({ children }: AppShellProps) {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-screen bg-slate-50 text-slate-900 print:bg-white">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-lg focus:bg-sky-700 focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
@@ -196,11 +197,12 @@ export function AppShell({ children }: AppShellProps) {
       </header>
 
       {/* Content column */}
-      <div className="lg:pl-64">
+      <div className="lg:pl-64 print:pl-0">
+        <PwaRegistrar />
         <main
           id="main-content"
           tabIndex={-1}
-          className="mx-auto w-full max-w-6xl px-4 pt-4 pb-28 outline-none sm:px-6 sm:pt-6 lg:px-8 lg:pt-8 lg:pb-12"
+          className="mx-auto w-full max-w-6xl px-4 pt-4 pb-28 outline-none sm:px-6 sm:pt-6 lg:px-8 lg:pt-8 lg:pb-12 print:max-w-none print:p-0"
         >
           {children}
         </main>
@@ -303,90 +305,3 @@ export function PageHeader({ title, description, actions, eyebrow }: PageHeaderP
   );
 }
 
-// ---------------------------------------------------------------------------
-// Cycle 2 placeholder pages
-// ---------------------------------------------------------------------------
-
-interface CycleTwoPlaceholderProps {
-  icon: LucideIcon;
-  feature: string;
-  title: string;
-  description: string;
-  planned: string[];
-}
-
-/**
- * Clean "arriving in Cycle 2" card used by /maintenance, /service, /fuel, and
- * /renewals. Reads `?new=1` and `?vehicleId=...` so Quick Log and Vehicle Hub
- * hand-offs are acknowledged instead of silently dropped.
- */
-export function CycleTwoPlaceholder({
-  icon: Icon,
-  feature,
-  title,
-  description,
-  planned,
-}: CycleTwoPlaceholderProps) {
-  const searchParams = useSearchParams();
-  const fromQuickLog = searchParams.get('new') === '1';
-  const hasVehicleContext = Boolean(searchParams.get('vehicleId'));
-
-  return (
-    <div className="mx-auto max-w-2xl">
-      <div className="cc-card p-5 sm:p-8">
-        <div className="flex items-start gap-4">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 ring-1 ring-sky-100">
-            <Icon className="h-6 w-6" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <p className="text-xs font-semibold tracking-wide text-sky-700 uppercase">
-              Cycle 2 · {feature}
-            </p>
-            <h2 className="mt-1 text-xl font-semibold tracking-tight text-slate-900">{title}</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-600">{description}</p>
-          </div>
-        </div>
-
-        {fromQuickLog || hasVehicleContext ? (
-          <div className="mt-5 flex items-start gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm leading-6 text-sky-900">
-            <Info className="mt-1 h-4 w-4 shrink-0" aria-hidden="true" />
-            <p>
-              {fromQuickLog
-                ? 'Your Quick Log shortcut was noted — the new entry form will open right here once this page ships in Cycle 2.'
-                : 'A vehicle is pre-selected for this page. It will be filtered to that vehicle once this page ships in Cycle 2.'}
-            </p>
-          </div>
-        ) : null}
-
-        <div className="mt-6">
-          <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
-            What’s coming in Cycle 2
-          </h3>
-          <ul className="mt-3 space-y-2.5">
-            {planned.map((entry) => (
-              <li key={entry} className="flex items-start gap-2.5 text-sm leading-6 text-slate-700">
-                <CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
-                <span>{entry}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="mt-8 flex flex-col gap-2 border-t border-slate-100 pt-6 sm:flex-row">
-          <Link href="/" className="cc-btn cc-btn-primary">
-            Back to Overview
-          </Link>
-          <Link href="/garage" className="cc-btn cc-btn-secondary">
-            <CarFront className="h-4 w-4" aria-hidden="true" />
-            Go to Garage
-          </Link>
-        </div>
-      </div>
-
-      <p className="mt-4 text-center text-xs leading-5 text-slate-500">
-        Available now: your garage, vehicle profiles, glovebox quick specs, maintenance schedule previews,
-        odometer updates, and settings.
-      </p>
-    </div>
-  );
-}

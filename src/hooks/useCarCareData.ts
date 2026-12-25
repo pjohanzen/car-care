@@ -4,10 +4,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getRepositories, subscribeDataChanged } from '@/lib/repositories';
 import type {
   AppSettings,
+  Attachment,
   FuelLog,
   MaintenanceItem,
   Renewal,
   ServiceLog,
+  ServiceLogWithDetails,
   Vehicle,
   VehicleSpec,
 } from '@/types/domain';
@@ -40,6 +42,7 @@ interface CarCareSnapshot {
   renewals: Renewal[];
   fuelLogs: FuelLog[];
   serviceLogs: ServiceLog[];
+  serviceLogsWithDetails: ServiceLogWithDetails[];
 }
 
 const EMPTY_SNAPSHOT: CarCareSnapshot = {
@@ -50,6 +53,7 @@ const EMPTY_SNAPSHOT: CarCareSnapshot = {
   renewals: [],
   fuelLogs: [],
   serviceLogs: [],
+  serviceLogsWithDetails: [],
 };
 
 export interface CarCareData extends CarCareSnapshot {
@@ -76,14 +80,16 @@ export function useCarCareData(): CarCareData {
 
     try {
       const repos = getRepositories();
-      const [settings, allVehicles, maintenanceItems, renewals, fuelLogs, serviceLogs] =
+      const [settings, allVehicles, maintenanceItems, renewals, fuelLogs, serviceLogsWithDetails] =
         await Promise.all([
           repos.settings.get(),
           repos.vehicles.list({ includeArchived: true }),
           repos.maintenance.listAll(),
           repos.renewals.listAll(),
           repos.fuelLogs.listAll(),
-          repos.serviceLogs.listAll(),
+          // Loading visits with their line items once avoids a second query for the
+          // dashboard analytics and keeps the plain `serviceLogs` list derived.
+          repos.serviceLogs.listAllWithDetails(),
         ]);
 
       if (!mountedRef.current || requestId !== requestIdRef.current) return;
@@ -95,7 +101,8 @@ export function useCarCareData(): CarCareData {
         maintenanceItems,
         renewals,
         fuelLogs,
-        serviceLogs,
+        serviceLogs: serviceLogsWithDetails.map((entry) => entry.log),
+        serviceLogsWithDetails,
       });
       setError(null);
     } catch (err) {
@@ -151,6 +158,8 @@ interface VehicleDetailsSnapshot {
   spec: VehicleSpec | null;
   maintenanceItems: MaintenanceItem[];
   serviceLogs: ServiceLog[];
+  serviceLogsWithDetails: ServiceLogWithDetails[];
+  attachments: Attachment[];
   fuelLogs: FuelLog[];
   renewals: Renewal[];
   settings: AppSettings;
@@ -164,6 +173,8 @@ const EMPTY_DETAILS: VehicleDetailsSnapshot = {
   spec: null,
   maintenanceItems: [],
   serviceLogs: [],
+  serviceLogsWithDetails: [],
+  attachments: [],
   fuelLogs: [],
   renewals: [],
   settings: DEFAULT_APP_SETTINGS,
@@ -176,6 +187,8 @@ export interface VehicleDetailsData {
   spec: VehicleSpec | null;
   maintenanceItems: MaintenanceItem[];
   serviceLogs: ServiceLog[];
+  serviceLogsWithDetails: ServiceLogWithDetails[];
+  attachments: Attachment[];
   fuelLogs: FuelLog[];
   renewals: Renewal[];
   settings: AppSettings;
@@ -215,15 +228,23 @@ export function useVehicleDetails(vehicleId: string): VehicleDetailsData {
         return;
       }
 
-      const [spec, maintenanceItems, serviceLogs, fuelLogs, renewals, settings] =
-        await Promise.all([
-          repos.vehicleSpecs.getByVehicleId(vehicleId),
-          repos.maintenance.listByVehicle(vehicleId),
-          repos.serviceLogs.listByVehicle(vehicleId),
-          repos.fuelLogs.listByVehicle(vehicleId),
-          repos.renewals.listByVehicle(vehicleId),
-          repos.settings.get(),
-        ]);
+      const [
+        spec,
+        maintenanceItems,
+        serviceLogsWithDetails,
+        attachments,
+        fuelLogs,
+        renewals,
+        settings,
+      ] = await Promise.all([
+        repos.vehicleSpecs.getByVehicleId(vehicleId),
+        repos.maintenance.listByVehicle(vehicleId),
+        repos.serviceLogs.listWithDetailsByVehicle(vehicleId),
+        repos.attachments.listByVehicle(vehicleId),
+        repos.fuelLogs.listByVehicle(vehicleId),
+        repos.renewals.listByVehicle(vehicleId),
+        repos.settings.get(),
+      ]);
 
       if (!mountedRef.current || requestId !== requestIdRef.current) return;
 
@@ -232,7 +253,9 @@ export function useVehicleDetails(vehicleId: string): VehicleDetailsData {
         vehicle,
         spec,
         maintenanceItems,
-        serviceLogs,
+        serviceLogs: serviceLogsWithDetails.map((entry) => entry.log),
+        serviceLogsWithDetails,
+        attachments,
         fuelLogs,
         renewals,
         settings,
@@ -287,6 +310,8 @@ export function useVehicleDetails(vehicleId: string): VehicleDetailsData {
     spec: isCurrent ? details.spec : null,
     maintenanceItems: isCurrent ? details.maintenanceItems : [],
     serviceLogs: isCurrent ? details.serviceLogs : [],
+    serviceLogsWithDetails: isCurrent ? details.serviceLogsWithDetails : [],
+    attachments: isCurrent ? details.attachments : [],
     fuelLogs: isCurrent ? details.fuelLogs : [],
     renewals: isCurrent ? details.renewals : [],
     settings: isCurrent ? details.settings : DEFAULT_APP_SETTINGS,

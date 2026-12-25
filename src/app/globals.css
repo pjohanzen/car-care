@@ -138,7 +138,22 @@
     background: #ffffff !important;
   }
 
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
   .cc-card {
     box-shadow: none !important;
   }
+
+  .print-break-avoid {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+
+.print-break-avoid {
+  break-inside: avoid;
+  page-break-inside: avoid;
 }
