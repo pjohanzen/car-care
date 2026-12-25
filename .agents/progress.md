@@ -1,7 +1,7 @@
 # Car Care — Progress Log
 
 **Project:** Car Care — Phase 1 MVP  
-**Maintained by:** Designated governance writer (Cycle 2 checkpoint: Worker C; original author: Worker B)  
+**Maintained by:** Designated governance writer (Cycle 3 checkpoint: Worker C; original author: Worker B)  
 **Last updated:** 2026-12-25  
 **Active Lead:** Gemini Neon High  
 **Standby Lead:** Opus 5.5 High
@@ -13,7 +13,7 @@
 | 0 | Bootstrap & Contracts | `DONE` | 2026-12-25 | 2026-12-25 | `d74d494` |
 | 1 | Data Engine & Core Garage | `DONE` | 2026-12-25 | 2026-12-25 | `e1872fa` |
 | 2 | Bundled PMS, Fuel & Renewals | `DONE` | 2026-12-25 | 2026-12-25 | `5021e4d` |
-| 3 | Dashboard, Service Passport PDF & PWA | `PLANNED` | — | — | — |
+| 3 | Dashboard, Service Passport PDF & PWA | `DONE` | 2026-12-25 | 2026-12-25 | `33e03b6` |
 | 4 | Hardening, Accessibility & Final QA Gate | `PLANNED` | — | — | — |
 
 **Status values:** `PLANNED`, `IN_PROGRESS`, `BLOCKED`, `DONE`. A cycle is marked `DONE` only after Lead review, Worker C QA gate, and checkpoint.
@@ -113,6 +113,8 @@
 | 2026-12-25 | Worker C (Cycle 1 checkpoint writer) | Committed Cycle 1 implementation as `e1872fa`; marked Cycle 1 `DONE` in `.agents/roadmap.md`, `.agents/progress.md`, and `.agents/handoff.md`; set current cycle to Cycle 2 — Bundled PMS, Fuel & Renewals (`PLANNED`); committed `.agents/` checkpoint separately. |
 | 2026-12-25 | Worker C | Cycle 2 QA gate executed and passed: `npx tsc --noEmit` exit `0` (no output); `npm run lint` exit `0` (zero findings); `npm run test` 10 files / 228 tests passed, exit `0`; `npm run build` Next.js 16.5.3 compiled successfully (9/9 static pages, `/vehicles/[id]` dynamic), exit `0`. Architecture/hygiene checks passed (zero `dexie`/`@/lib/db` imports in `src/app`, `src/components`, `src/hooks`; auto-generated root `AGENTS.md` removed; `git diff next-env.d.ts` empty). |
 | 2026-12-25 | Worker C (Cycle 2 checkpoint writer) | Committed Cycle 2 implementation as `5021e4d`; marked Cycle 2 `DONE` in `.agents/roadmap.md`, `.agents/progress.md`, and `.agents/handoff.md`; set current cycle to Cycle 3 — Dashboard, Service Passport PDF & PWA (`PLANNED`); committed `.agents/` checkpoint separately. |
+| 2026-12-25 | Worker C | Cycle 3 QA gate executed and passed: `npx tsc --noEmit` exit `0` (no output); `npm run lint` exit `0` (zero errors, zero warnings); `npm run test` 11 files / 239 tests passed, exit `0`; `npm run build` Next.js 16.5.3 compiled successfully (9/9 static pages; `/vehicles/[id]` and `/vehicles/[id]/passport` dynamic), exit `0`. Architecture/PWA checks passed (zero `dexie`/`@/lib/db` imports in `src/app`, `src/components`, `src/hooks`; `public/manifest.webmanifest` valid JSON with all three icons present; `node --check public/sw.js` exit `0`; no root `AGENTS.md`; `universal_multi_agent_orchestration_prompt.md` untouched). |
+| 2026-12-25 | Worker C (Cycle 3 checkpoint writer) | Committed Cycle 3 implementation as `33e03b6`; marked Cycle 3 `DONE` in `.agents/roadmap.md`, `.agents/progress.md`, and `.agents/handoff.md`; set current cycle to Cycle 4 — Hardening, Accessibility & Final QA Gate (`PLANNED`); committed `.agents/` checkpoint separately. |
 
 ## Cycle 1 — Data Engine & Core Garage
 
@@ -280,6 +282,95 @@
 - **`next dev` generated files:** Next.js 16 `next dev` still writes a root `AGENTS.md` and rewrites `next-env.d.ts`; Worker C removed the generated root `AGENTS.md` and verified `next-env.d.ts` is in build form after `npm run build`. Future dev runs must not commit `AGENTS.md`.
 - **Checkpoint recorded:** `last_green_commit` is `5021e4d`; the `.agents/` checkpoint commit follows it. Cycle 3 — Dashboard, Service Passport PDF & PWA is `PLANNED` and is the next cycle to dispatch.
 
+## Cycle 3 — Dashboard, Service Passport PDF & PWA
+
+- **Status:** `DONE`
+- **Date started:** 2026-12-25
+- **Date completed:** 2026-12-25
+- **Last green commit:** `33e03b6` (`feat(cycle-3): add cost analytics dashboard with Recharts, printable Service Passport PDF view & offline PWA`)
+- **Active Lead:** Gemini Neon High
+- **Standby Lead:** Opus 5.5 High
+- **Worker model:** DeepSeek V4 Flash 1214 High (`opencode-go/deepseek-v4.1-flash`, `variant: high` via OpenCode)
+- **Goal:** Turn collected data into actionable visibility and a portable, printable vehicle record, and make the app an installable offline PWA.
+- **Dependencies:** Cycle 2 workflows and persisted records (`5021e4d`).
+
+### Cycle Assignment
+
+- **Worker A — Data / Domain / Storage:** Cost aggregation selectors (`src/lib/domain/cost-analytics.ts`) and unit tests (`tests/unit/cost-analytics.test.ts`); PWA manifest, icons, and offline service worker (`public/`).
+- **Worker B — Frontend / UI / UX / PWA:** Overview Dashboard with Due Next queue and Recharts cost analytics (`src/app/page.tsx`, `src/components/dashboard/CostAnalyticsSection.tsx`), printable Service Booklet at `/vehicles/[id]/passport` with `@media print` (`src/app/vehicles/[id]/passport/page.tsx`, `src/app/globals.css`), Service Worker registration and offline status banner (`src/components/pwa/PwaRegistrar.tsx`, `src/components/layout/AppShell.tsx`), metadata/manifest wiring (`src/app/layout.tsx`), data hook extensions (`src/hooks/useCarCareData.ts`), and empty/error/loading polish across main views.
+- **Worker C — QA / Testing / Verification:** Cycle 3 QA gate execution, evidence, and (after all gates passed) Cycle 3 checkpoint writing.
+- **Active Lead — Planning, contracts, review, governance, checkpoint:** No direct file edits.
+
+### Completed Deliverables
+
+| ID | Deliverable / Path | Owner | Status | Notes |
+|---|---|---|---|---|
+| C3-01 | Cost aggregation selectors (`src/lib/domain/cost-analytics.ts`) | Worker A | `DONE` | `computeCostAnalytics` aggregates maintenance, repairs, fuel, and paperwork spend into category, monthly, and per-distance summaries; UI consumes only domain selectors, not Dexie. |
+| C3-02 | Cost analytics unit tests (`tests/unit/cost-analytics.test.ts`) | Worker A | `DONE` | Covers category/monthly/vehicle aggregation and reconciliation edge cases (`28` tests in the file; suite total `239` tests across `11` files). |
+| C3-03 | PWA manifest, icons, and offline service worker (`public/manifest.webmanifest`, `public/icons/icon-192.png`, `public/icons/icon-512.png`, `public/icons/icon.svg`, `public/sw.js`) | Worker A | `DONE` | Manifest is valid JSON (`standalone`, theme `#0369a1`) and all three icons exist; `sw.js` precaches all app-shell routes (`/`, `/garage`, `/maintenance`, `/service`, `/fuel`, `/renewals`, `/settings`), manifest, and icons with network-first navigation + offline fallback; `node --check public/sw.js` passes. |
+| C3-04 | Overview Dashboard with Due Next queue & Recharts cost analytics (`src/app/page.tsx`, `src/components/dashboard/CostAnalyticsSection.tsx`) | Worker B | `DONE` | Overview surfaces Due Next reminders and Recharts category/monthly cost visuals; figures reconcile with local records. |
+| C3-05 | Printable Service Booklet (`src/app/vehicles/[id]/passport/page.tsx`) | Worker B | `DONE` | `/vehicles/[id]/passport` renders the Service Booklet (vehicle details, service history, fuel efficiency, renewals, cost summary) with print button and `@media print` rules in `src/app/globals.css`; app chrome is `print:hidden`. |
+| C3-06 | Service Worker registration & offline status banner (`src/components/pwa/PwaRegistrar.tsx`, `src/components/layout/AppShell.tsx`, `src/app/layout.tsx`) | Worker B | `DONE` | `PwaRegistrar` mounts in `AppShell`, registers `/sw.js` in an effect (no SSR/hydration mismatch), and shows an accessible `role="status"` offline banner; root layout wires manifest, icons, and theme color. |
+| C3-07 | Empty/error/loading polish & E2E harness config (`src/components/layout/AppShell.tsx`, `src/app/globals.css`, `src/hooks/useCarCareData.ts`, `playwright.config.ts`) | Worker B | `DONE` | Consistent empty/error/loading states across main views; Playwright webServer now targets production `npm run start -- --port 3100 --hostname 127.0.0.1` (isolated from the unrelated app on port 3000). |
+| C3-08 | Cycle 3 QA gate execution and checkpoint | Worker C | `DONE` | All gates green; code commit `33e03b6`; checkpoint recorded in `.agents/roadmap.md`, `.agents/progress.md`, and `.agents/handoff.md`. |
+
+### Verification Table — Cycle 3 QA Gate
+
+**Gate owner:** Worker C  
+**Status:** `PASS` for `tsc`, `lint`, `vitest`, `build`, and all architecture/PWA checks. Exact npm script names confirmed against `package.json`.
+
+| Gate | Actual Command Used | Pass Condition | Status | Verbatim Evidence / Result |
+|---|---|---|---|---|
+| `tsc` | `npx tsc --noEmit` | Zero TypeScript errors under strict configuration. | `PASS` | Exit code `0`; no output (zero type diagnostics). |
+| `lint` | `npm run lint` (`eslint .`) | Zero lint errors and zero warnings. | `PASS` | `> car-care@0.1.0 lint` / `> eslint .`; zero findings; `LINT_EXIT=0`. |
+| `vitest` | `npm run test` (`vitest run`) | Full unit suite executes and passes (11 files, 239 tests). | `PASS` | `RUN  v5.1.2 /Users/pjohanzen/Documents/stuff/Car care`; `Test Files  11 passed (11)`; `Tests  239 passed (239)`; `Start at  22:57:35`; `Duration  5.08s (environment 84%, tests 8%, import 7%, transform 1%, worker 1%)`; `TEST_EXIT=0`. |
+| `build` | `npm run build` (`next build`) | Next.js production build completes successfully; `/vehicles/[id]/passport` builds alongside all other routes. | `PASS` | Next.js `16.5.3 (Turbopack)`; `✓ Compiled successfully in 1120ms`; `Finished TypeScript in 4.6s`; `✓ Generating static pages using 5 workers (9/9) in 413ms`; routes `/`, `/_not-found`, `/fuel`, `/garage`, `/maintenance`, `/renewals`, `/service`, `/settings` static (`○`), `/vehicles/[id]` and `/vehicles/[id]/passport` dynamic (`ƒ`); `BUILD_EXIT=0`. |
+| `playwright` | Deferred (Cycle 4) | E2E specs exist before running Playwright gate. | `DEFERRED — NO E2E SPECS (Cycle 4)` | No `tests/e2e` specs exist yet; E2E across mobile `390x844`, tablet `768x1024`, and desktop `1440x900` is scheduled for Cycle 4 per roadmap CC-017. Not a Cycle 3 gate. |
+
+**Architecture & PWA Checks — Cycle 3 (Worker C):**
+
+| Check | Command / Method | Result |
+|---|---|---|
+| Zero UI/hook direct Dexie or DB imports | `grep -rn "dexie\|@/lib/db" src/app src/components src/hooks` | `PASS` — no matches (`GREP_EXIT=1`, output empty). |
+| Manifest is valid JSON and references existing icons | `node -e "JSON.parse(...)"` over `public/manifest.webmanifest` + `fs.existsSync('public'+icon.src)` | `PASS` — valid JSON; `/icons/icon-192.png EXISTS`, `/icons/icon-512.png EXISTS`, `/icons/icon.svg EXISTS`; `display: standalone`, `start_url: /`, `theme_color: #0369a1`. |
+| Service worker syntax valid | `node --check public/sw.js` | `PASS` — `SW_CHECK_EXIT=0`. |
+| No auto-generated root `AGENTS.md` | `ls -la AGENTS.md` | `PASS` — `ls: AGENTS.md: No such file or directory`; no root temp files. |
+| Reference prompt untouched | `git status --short` (pre-commit) / `shasum` | `PASS` — `universal_multi_agent_orchestration_prompt.md` remains untracked and unmodified; excluded from both commits. |
+| PWA registrar mounted | `grep -rn "PwaRegistrar" src` | `PASS` — defined in `src/components/pwa/PwaRegistrar.tsx` and rendered in `src/components/layout/AppShell.tsx:201`. |
+| Recharts wired in dashboard | `grep -rn "recharts" src` | `PASS` — imported by `src/components/dashboard/CostAnalyticsSection.tsx` and `src/app/fuel/page.tsx`. |
+| Print styling present | `grep -n "@media print" src/app/globals.css` + print helpers | `PASS` — `@media print` block at `src/app/globals.css:132`; `print:hidden` / `print:` utilities applied to app chrome and passport controls. |
+| Commit scope excludes reference doc and governance docs | `git add src public playwright.config.ts tests`; `git diff --cached --name-status`; `git status --short` | `PASS` — Cycle 3 code commit `33e03b6` stages 17 files (`src/`, `public/`, `tests/`, `playwright.config.ts`) only; `.agents/` committed separately; reference prompt remains untracked. |
+
+**QA gate notes:**
+
+- All Cycle 3 gates passed before any checkpoint file or commit was written.
+- `npm run test` ran 11 Vitest files (adding `cost-analytics.test.ts`) totaling 239 tests, up from 228 at Cycle 2.
+- The Cycle 3 code commit `33e03b6` contains 17 files, `3219 insertions(+), 173 deletions(-)`.
+- `playwright.config.ts` was updated to use `http://127.0.0.1:3100` with `npm run start -- --port 3100 --hostname 127.0.0.1`, isolating the E2E webServer from the unrelated app previously observed on port 3000.
+- `universal_multi_agent_orchestration_prompt.md` remains untracked and unmodified; it is excluded from both Cycle 3 commits.
+- Any failure returns to the owning worker for a fix and re-enters review before the gate is rerun.
+
+### Review and QA Checklist
+
+- [x] Lead review of Cycle 3 deliverables against the cycle brief. (Confirmed by Active Lead authorization to run the QA gate and write the Cycle 3 checkpoint.)
+- [x] Worker C executes and records `tsc`, `lint`, `vitest`, and `build` with verbatim evidence. (All exit `0`; 11 files / 239 tests; `/vehicles/[id]/passport` builds.)
+- [x] Confirm zero direct Dexie/DB imports in `src/app`, `src/components`, and `src/hooks`.
+- [x] Confirm PWA manifest is valid JSON with existing icons and `public/sw.js` passes syntax check; `PwaRegistrar` is mounted in `AppShell`.
+- [x] Confirm no auto-generated root `AGENTS.md`; reference prompt untouched and untracked.
+- [x] Confirm Cycle 3 code commit scope (`src`, `public`, `playwright.config.ts`, `tests`) excludes `.agents/` and the reference prompt.
+- [x] Record Cycle 3 commit hash `33e03b6` and update `last_green_commit` in `.agents/handoff.md`.
+- [x] Mark Cycle 3 `DONE` in `.agents/roadmap.md`, `.agents/progress.md`, and `.agents/handoff.md`.
+- [ ] Dispatch Cycle 4 — Hardening, Accessibility & Final QA Gate. (`PENDING` — next exact action in `.agents/handoff.md`.)
+
+### Open Risks and Notes
+
+- **No blocking Cycle 3 risks.** All executable gates and architecture/PWA checks are green at `33e03b6`.
+- **Playwright E2E still deferred:** `tests/e2e/` does not exist; E2E across mobile `390x844`, tablet `768x1024`, and desktop `1440x900` is the primary delivery of Cycle 4 (CC-017), alongside accessibility audit (CC-018) and zero console/hydration errors (CC-019).
+- **PWA offline behavior not runtime-verified:** manifest JSON, icon files, and `sw.js` syntax are verified statically; actual offline reload persistence and service worker lifecycle should be exercised in the Cycle 4 Playwright suite.
+- **Playwright webServer config changed:** `playwright.config.ts` now uses production `npm run start` on port `3100` (requiring `npm run build` before E2E runs); validate clean startup/shutdown and no cross-app reuse when E2E specs land in Cycle 4.
+- **`next dev` generated files:** Next.js 16 `next dev` still writes a root `AGENTS.md` and rewrites `next-env.d.ts`; Worker C verified no root `AGENTS.md` is present and `git diff next-env.d.ts` is empty after `npm run build`. Future dev runs must not commit `AGENTS.md`.
+- **Checkpoint recorded:** `last_green_commit` is `33e03b6`; the `.agents/` checkpoint commit follows it. Cycle 4 — Hardening, Accessibility & Final QA Gate is `PLANNED` and is the next cycle to dispatch.
+
 ## Later Cycles
 
-Cycle 0 — Bootstrap & Contracts is `DONE` at `d74d494`. Cycle 1 — Data Engine & Core Garage is `DONE` at `e1872fa`. Cycle 2 — Bundled PMS, Fuel & Renewals is `DONE` at `5021e4d`. Cycle 3 — Dashboard, Service Passport PDF & PWA is **`PLANNED`** and is the next cycle to dispatch. Cycle 4 remains `PLANNED`. See [roadmap.md](roadmap.md) for scope and [handoff.md](handoff.md) for the next exact action.
+Cycle 0 — Bootstrap & Contracts is `DONE` at `d74d494`. Cycle 1 — Data Engine & Core Garage is `DONE` at `e1872fa`. Cycle 2 — Bundled PMS, Fuel & Renewals is `DONE` at `5021e4d`. Cycle 3 — Dashboard, Service Passport PDF & PWA is `DONE` at `33e03b6`. Cycle 4 — Hardening, Accessibility & Final QA Gate is **`PLANNED`** and is the next cycle to dispatch. See [roadmap.md](roadmap.md) for scope and [handoff.md](handoff.md) for the next exact action.

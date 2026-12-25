@@ -2,7 +2,7 @@
 
 **Product:** Offline-first vehicle maintenance, fuel, and renewal tracker  
 **Scope:** Phase 1 MVP (Cycles 0–4)  
-**Current cycle:** Cycle 3 — Dashboard, Service Passport PDF & PWA (`PLANNED`)  
+**Current cycle:** Cycle 4 — Hardening, Accessibility & Final QA Gate (`PLANNED`)  
 **Last updated:** 2026-12-25  
 **Governing directive:** [orchestration-prompt.md](orchestration-prompt.md)
 
@@ -103,20 +103,22 @@
 
 **Checkpoint:** `DONE` 2026-12-25 — code commit `5021e4d` (`feat(cycle-2): add bundled PMS visit logger, maintenance schedule, fuel & renewals trackers, receipt viewer & JSON/CSV/ICS portability`). Worker C QA gate green on `tsc`, `lint`, `vitest` (10 files / 228 tests), and `build`; architecture checks confirm zero `dexie`/`@/lib/db` imports in `src/app`, `src/components`, and `src/hooks`, and no stray root `AGENTS.md` in the workspace tree (see `.agents/progress.md`).
 
-### Cycle 3 — Dashboard, Service Passport PDF & PWA (`PLANNED`)
+### Cycle 3 — Dashboard, Service Passport PDF & PWA (`DONE`)
 
 **Goal:** Turn collected data into actionable visibility and a portable, printable vehicle record, and make the app an installable offline PWA.  
 **Priority items:** CC-013 through CC-016.  
 **Depends on:** Cycle 2 workflows and persisted records.
 
-- [ ] Cost aggregation selectors.
-- [ ] PWA manifest and offline caching.
-- [ ] Overview Dashboard with the Due Next queue.
-- [ ] Recharts analytics on the Overview Dashboard.
-- [ ] Printable Service Booklet at `/vehicles/[id]/passport` with `@media print` (browser print/save-to-PDF; no proprietary PDF dependency).
-- [ ] Empty/error/loading state polish across main views.
+- [x] Cost aggregation selectors.
+- [x] PWA manifest and offline caching.
+- [x] Overview Dashboard with the Due Next queue.
+- [x] Recharts analytics on the Overview Dashboard.
+- [x] Printable Service Booklet at `/vehicles/[id]/passport` with `@media print` (browser print/save-to-PDF; no proprietary PDF dependency).
+- [x] Empty/error/loading state polish across main views.
 
 **Exit criteria:** Dashboard figures reconcile with local records; Service Passport prints cleanly without app chrome; the PWA shell and core data flows work offline; empty/error/loading states are reviewed.
+
+**Checkpoint:** `DONE` 2026-12-25 — code commit `33e03b6` (`feat(cycle-3): add cost analytics dashboard with Recharts, printable Service Passport PDF view & offline PWA`). Worker C QA gate green on `tsc`, `lint`, `vitest` (11 files / 239 tests), and `build` (10 routes including `/vehicles/[id]/passport`); architecture checks confirm zero `dexie`/`@/lib/db` imports in `src/app`, `src/components`, and `src/hooks`; `public/manifest.webmanifest` is valid JSON with all three icons present and `node --check public/sw.js` passes; no root `AGENTS.md` present (see `.agents/progress.md`).
 
 ### Cycle 4 — Hardening, Accessibility & Final QA Gate (`PLANNED`)
 
@@ -145,6 +147,6 @@ These items are recorded for architectural awareness only. **Do not implement th
 
 ## Sequencing Notes
 
-- Cycle 1 starts only after Cycle 0 reaches `DONE` at checkpoint, so feature work builds on reviewed contract files. (Cycle 0 is `DONE` at `d74d494`; Cycle 1 is `DONE` at `e1872fa`; Cycle 2 is `DONE` at `5021e4d`; Cycle 3 is the next cycle to dispatch.)
+- Cycle 1 starts only after Cycle 0 reaches `DONE` at checkpoint, so feature work builds on reviewed contract files. (Cycle 0 is `DONE` at `d74d494`; Cycle 1 is `DONE` at `e1872fa`; Cycle 2 is `DONE` at `5021e4d`; Cycle 3 is `DONE` at `33e03b6`; Cycle 4 is the next cycle to dispatch.)
 - Cycle 2 builds on Cycle 1 repositories and calculators; Cycle 3 builds on Cycle 2 data flows; Cycle 4 verifies everything delivered in Cycles 0–3.
 - Any scope, priority, contract, or dependency change is approved by the Active Lead and reflected in `.agents/roadmap.md` at the next checkpoint.
