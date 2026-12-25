@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   CircleAlert,
   Database,
-  Download,
   Info,
   Loader2,
   Save,
@@ -19,6 +18,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { AppShell, PageHeader } from '@/components/layout/AppShell';
+import { BackupExportCard } from '@/components/settings/BackupExportCard';
 import { ErrorNotice, LoadingRegion, Skeleton } from '@/components/ui/EmptyState';
 import { getErrorMessage, useCarCareData } from '@/hooks/useCarCareData';
 import { formatCurrency } from '@/lib/domain/formatters';
@@ -770,18 +770,6 @@ function DataManagementCard({ vehicleCount, onRefresh, onDataCleared }: DataMana
             Clear All Data
           </button>
         </div>
-
-        <hr className="border-slate-100" />
-
-        {/* What's coming next */}
-        <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3 text-xs leading-5 text-slate-600">
-          <Download className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
-          <p>
-            <span className="font-semibold text-slate-800">Backup &amp; export tools arrive in Cycle 2:</span>{' '}
-            portable JSON backups, CSV exports for service and fuel records, and .ics calendar reminders for
-            renewals. Nothing to configure today.
-          </p>
-        </div>
       </div>
 
       {confirmOpen ? (
@@ -818,7 +806,7 @@ export default function SettingsPage() {
     <AppShell>
       <PageHeader
         title="Settings"
-        description="Currency, units, reminder thresholds, and the data stored on this device."
+        description="Currency, units, reminder thresholds, backups and exports, and the data stored on this device."
       />
 
       {isLoading ? (
@@ -839,6 +827,8 @@ export default function SettingsPage() {
             onRefresh={refresh}
             onDataCleared={() => setPrefFeedback(null)}
           />
+
+          <BackupExportCard onRestored={() => setPrefFeedback(null)} />
 
           <div className="flex flex-col gap-2 rounded-2xl border border-sky-200 bg-sky-50/70 px-4 py-4 text-sm leading-6 text-sky-900 sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <p className="flex items-start gap-2">

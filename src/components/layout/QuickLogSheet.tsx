@@ -92,6 +92,10 @@ export function QuickLogSheet({ open, onClose, onAddVehicle }: QuickLogSheetProp
     router.push(href);
   };
 
+  // Carry the vehicle picked in the odometer section into the new-entry form.
+  const vehicleQuery =
+    vehicles.length > 0 && selectValue ? `&vehicleId=${encodeURIComponent(selectValue)}` : '';
+
   const actions: QuickAction[] = [
     {
       key: 'vehicle',
@@ -104,26 +108,26 @@ export function QuickLogSheet({ open, onClose, onAddVehicle }: QuickLogSheetProp
     {
       key: 'service',
       label: 'Log Service Visit',
-      description: 'Record maintenance, repairs, parts, and receipts',
+      description: 'Bundled PMS visits, ad-hoc repairs, and receipts',
       icon: Wrench,
       iconClass: 'bg-emerald-50 text-emerald-700',
-      onClick: () => goTo('/service?new=1'),
+      onClick: () => goTo(`/service?new=1${vehicleQuery}`),
     },
     {
       key: 'fuel',
       label: 'Log Fuel Fill-Up',
-      description: 'Track fuel cost, volume, and efficiency',
+      description: 'Fill-ups, full vs. partial tanks, and efficiency',
       icon: Fuel,
       iconClass: 'bg-amber-50 text-amber-700',
-      onClick: () => goTo('/fuel?new=1'),
+      onClick: () => goTo(`/fuel?new=1${vehicleQuery}`),
     },
     {
       key: 'renewal',
       label: 'Add Renewal',
-      description: 'Registration, insurance, inspection, and more',
+      description: 'Registration, insurance, expiry reminders, and scans',
       icon: ShieldCheck,
       iconClass: 'bg-violet-50 text-violet-700',
-      onClick: () => goTo('/renewals?new=1'),
+      onClick: () => goTo(`/renewals?new=1${vehicleQuery}`),
     },
   ];
 
