@@ -2,7 +2,7 @@
 
 **Product:** Offline-first vehicle maintenance, fuel, and renewal tracker  
 **Scope:** Phase 1 MVP (Cycles 0–4)  
-**Current cycle:** Cycle 2 — Bundled PMS, Fuel & Renewals (`PLANNED`)  
+**Current cycle:** Cycle 3 — Dashboard, Service Passport PDF & PWA (`PLANNED`)  
 **Last updated:** 2026-12-25  
 **Governing directive:** [orchestration-prompt.md](orchestration-prompt.md)
 
@@ -83,23 +83,25 @@
 
 **Checkpoint:** `DONE` 2026-12-25 — code commit `e1872fa` (`feat(cycle-1): implement Dexie v4 data engine, reminder/fuel/LTO logic, app shell, garage CRUD, quick specs & settings`). Worker C QA gate green on `tsc`, `lint`, `vitest` (6 files / 152 tests), and `build`; architecture checks confirm zero `dexie`/`@/lib/db` imports in `src/app`, `src/components`, and `src/hooks`, `seedSampleGarage` is invoked only from the Settings opt-in click handler, and no stray `AGENTS.md`/temp files exist in the workspace root (see `.agents/progress.md`).
 
-### Cycle 2 — Bundled PMS, Fuel & Renewals (`PLANNED`)
+### Cycle 2 — Bundled PMS, Fuel & Renewals (`DONE`)
 
 **Goal:** Deliver bundled preventive maintenance logging, fuel and renewal tracking, receipt handling, and user-owned data portability.  
 **Priority items:** CC-008 through CC-012.  
 **Depends on:** Cycle 1 data engine, repositories, and reminder/fuel calculators.
 
-- [ ] Atomic bundled PMS visit transaction.
-- [ ] Receipt blob storage and retrieval.
-- [ ] JSON/CSV export and validated import.
-- [ ] `.ics` generator for calendar/reminder export.
-- [ ] Maintenance schedule view.
-- [ ] Bundled Service Visit logger.
-- [ ] Service History + receipt viewer.
-- [ ] Fuel Log + efficiency trend.
-- [ ] Renewals tracker.
+- [x] Atomic bundled PMS visit transaction.
+- [x] Receipt blob storage and retrieval.
+- [x] JSON/CSV export and validated import.
+- [x] `.ics` generator for calendar/reminder export.
+- [x] Maintenance schedule view.
+- [x] Bundled Service Visit logger.
+- [x] Service History + receipt viewer.
+- [x] Fuel Log + efficiency trend.
+- [x] Renewals tracker.
 
 **Exit criteria:** A bundled visit is all-or-nothing; receipts remain attached to visits; invalid imports are rejected through Zod validation without corrupting existing data; exported data round-trips; all flows work offline.
+
+**Checkpoint:** `DONE` 2026-12-25 — code commit `5021e4d` (`feat(cycle-2): add bundled PMS visit logger, maintenance schedule, fuel & renewals trackers, receipt viewer & JSON/CSV/ICS portability`). Worker C QA gate green on `tsc`, `lint`, `vitest` (10 files / 228 tests), and `build`; architecture checks confirm zero `dexie`/`@/lib/db` imports in `src/app`, `src/components`, and `src/hooks`, and no stray root `AGENTS.md` in the workspace tree (see `.agents/progress.md`).
 
 ### Cycle 3 — Dashboard, Service Passport PDF & PWA (`PLANNED`)
 
@@ -143,6 +145,6 @@ These items are recorded for architectural awareness only. **Do not implement th
 
 ## Sequencing Notes
 
-- Cycle 1 starts only after Cycle 0 reaches `DONE` at checkpoint, so feature work builds on reviewed contract files. (Cycle 0 is `DONE` at `d74d494`; Cycle 1 is `DONE` at `e1872fa`; Cycle 2 is the next cycle to dispatch.)
+- Cycle 1 starts only after Cycle 0 reaches `DONE` at checkpoint, so feature work builds on reviewed contract files. (Cycle 0 is `DONE` at `d74d494`; Cycle 1 is `DONE` at `e1872fa`; Cycle 2 is `DONE` at `5021e4d`; Cycle 3 is the next cycle to dispatch.)
 - Cycle 2 builds on Cycle 1 repositories and calculators; Cycle 3 builds on Cycle 2 data flows; Cycle 4 verifies everything delivered in Cycles 0–3.
 - Any scope, priority, contract, or dependency change is approved by the Active Lead and reflected in `.agents/roadmap.md` at the next checkpoint.
