@@ -1,7 +1,7 @@
 # Car Care — Progress Log
 
 **Project:** Car Care — Phase 1 MVP  
-**Maintained by:** Designated governance writer (Cycle 0 checkpoint: Worker C; original author: Worker B)  
+**Maintained by:** Designated governance writer (Cycle 1 checkpoint: Worker C; original author: Worker B)  
 **Last updated:** 2026-12-25  
 **Active Lead:** Gemini Neon High  
 **Standby Lead:** Opus 5.5 High
@@ -11,7 +11,7 @@
 | Cycle | Name | Status | Started | Completed | Last Green Commit |
 |:---:|---|---|---|---|---|
 | 0 | Bootstrap & Contracts | `DONE` | 2026-12-25 | 2026-12-25 | `d74d494` |
-| 1 | Data Engine & Core Garage | `PLANNED` | — | — | — |
+| 1 | Data Engine & Core Garage | `DONE` | 2026-12-25 | 2026-12-25 | `e1872fa` |
 | 2 | Bundled PMS, Fuel & Renewals | `PLANNED` | — | — | — |
 | 3 | Dashboard, Service Passport PDF & PWA | `PLANNED` | — | — | — |
 | 4 | Hardening, Accessibility & Final QA Gate | `PLANNED` | — | — | — |
@@ -109,7 +109,91 @@
 | 2026-12-25 | Worker B | Authored `.agents/orchestration-prompt.md`, `.agents/roadmap.md`, `.agents/progress.md`, and `.agents/handoff.md`; submitted for Lead review and QA gate. |
 | 2026-12-25 | Worker C | QA gate executed and passed: `npx tsc --noEmit` exit `0`; `npm run lint` exit `0`; `npm run test` 1 file / 29 tests passed, exit `0`; `npm run build` Next.js 16.5.3 compiled successfully, exit `0`. Playwright 1.66.1 + Chromium 161.0.8219.4 launch-verified headless; E2E deferred to Cycles 3–4 (no specs yet). Architecture/hygiene checks passed (no `dexie` in `src/app`, no fake/sample data in `src/app`, `.gitignore` covers artifacts). |
 | 2026-12-25 | Worker C (Cycle 0 checkpoint writer) | Committed Cycle 0 implementation as `d74d494`; marked Cycle 0 `DONE` in `.agents/roadmap.md`, `.agents/progress.md`, and `.agents/handoff.md`; set next cycle to Cycle 1 — Data Engine & Core Garage (`PLANNED`); committed `.agents/` checkpoint separately. |
+| 2026-12-25 | Worker C | Cycle 1 QA gate executed and passed: `npx tsc --noEmit` exit `0` (no output); `npm run lint` exit `0`; `npm run test` 6 files / 152 tests passed, exit `0`; `npm run build` Next.js 16.5.3 compiled successfully (9/9 static pages, `/vehicles/[id]` dynamic), exit `0`. Architecture/hygiene checks passed (zero `dexie`/`@/lib/db` imports in `src/app`, `src/components`, `src/hooks`; `seedSampleGarage` only called from Settings click handler; no `AGENTS.md`/stray temp files). |
+| 2026-12-25 | Worker C (Cycle 1 checkpoint writer) | Committed Cycle 1 implementation as `e1872fa`; marked Cycle 1 `DONE` in `.agents/roadmap.md`, `.agents/progress.md`, and `.agents/handoff.md`; set current cycle to Cycle 2 — Bundled PMS, Fuel & Renewals (`PLANNED`); committed `.agents/` checkpoint separately. |
+
+## Cycle 1 — Data Engine & Core Garage
+
+- **Status:** `DONE`
+- **Date started:** 2026-12-25
+- **Date completed:** 2026-12-25
+- **Last green commit:** `e1872fa` (`feat(cycle-1): implement Dexie v4 data engine, reminder/fuel/LTO logic, app shell, garage CRUD, quick specs & settings`)
+- **Active Lead:** Gemini Neon High
+- **Standby Lead:** Opus 5.5 High
+- **Worker model:** DeepSeek V4 Flash 1214 High (`opencode-go/deepseek-v4.1-flash`, `variant: high` via OpenCode)
+- **Goal:** Deliver the offline local data engine, core vehicle management, and the reminder, fuel, preset, and plate-ending logic.
+- **Dependencies:** Cycle 0 contracts and a green toolchain (`d74d494`).
+
+### Cycle Assignment
+
+- **Worker A — Data / Domain / Storage:** Dexie.js v4 schema/migrations and repository implementations, sample garage seed, dual-axis reminder engine, fuel economy calculator, presets, PH LTO plate-ending helper, and unit tests for storage/domain logic.
+- **Worker B — Frontend / UI / UX:** App shell (mobile bottom navigation, desktop sidebar, `+ Quick Log`), Garage and Vehicle CRUD, Quick Specs card, Settings (currency/units, opt-in `Load Sample Garage`, confirmed `Clear All Data`), Overview, and Cycle 2 placeholder routes.
+- **Worker C — QA / Testing / Verification:** Cycle 1 QA gate execution, evidence, and (after all gates passed) Cycle 1 checkpoint writing.
+- **Active Lead — Planning, contracts, review, governance, checkpoint:** No direct file edits.
+
+### Completed Deliverables
+
+| ID | Deliverable / Path | Owner | Status | Notes |
+|---|---|---|---|---|
+| C1-01 | Dexie.js v4 schema, versioning, repository entry point, and Dexie repository adapter (`src/lib/db/dexie.ts`, `src/lib/repositories/index.ts`, `src/lib/repositories/dexie/{index,helpers,notifications,sample-garage}.ts`) | Worker A | `DONE` | UI/hooks obtain repositories only via `src/lib/repositories/*`; sample garage is an explicit `dataManagement.seedSampleGarage()` call. |
+| C1-02 | Domain logic (`src/lib/domain/reminder-engine.ts`, `fuel-calculator.ts`, `presets.ts`, `lto-helper.ts`, `formatters.ts`) | Worker A | `DONE` | Dual-axis time/mileage reminders, fuel efficiency/cost math, Gas/Diesel Car + Motorcycle + Hybrid/EV presets, PH LTO plate-ending schedules, formatters. |
+| C1-03 | App shell and data hook (`src/components/layout/AppShell.tsx`, `QuickLogSheet.tsx`, `src/components/ui/{EmptyState,StatusBadge}.tsx`, `src/hooks/useCarCareData.ts`, `src/app/layout.tsx`, `src/app/globals.css`) | Worker B | `DONE` | Responsive mobile bottom nav, desktop sidebar, `+ Quick Log` sheet, shared empty/status UI, repository-backed data hook. |
+| C1-04 | Garage & Vehicle CRUD, Quick Specs, Overview (`src/app/garage/page.tsx`, `src/app/vehicles/[id]/page.tsx`, `src/components/garage/{VehicleFormModal,VehicleCard,QuickSpecsCard}.tsx`, `src/app/page.tsx`) | Worker B | `DONE` | Create/view/edit/delete with Zod validation and archive handling; Quick Specs card per vehicle; Overview surfaces garage state. |
+| C1-05 | Settings and Cycle 2 placeholders (`src/app/settings/page.tsx`, `src/app/{fuel,maintenance,renewals,service}/page.tsx`) | Worker B | `DONE` | Currency/units preferences; opt-in `Load Sample Garage`; confirmed `Clear All Data`; Cycle 2 feature routes render placeholders until their cycle ships. |
+| C1-06 | Unit test coverage (`tests/unit/{dexie-repositories,fuel-calculator,lto-helper,presets,reminder-engine}.test.ts`, plus existing `contracts.test.ts`) | Worker A / Worker C | `DONE` | 6 test files, 152 tests passing under Vitest 5.1.2. |
+| C1-07 | Cycle 1 QA gate execution and checkpoint | Worker C | `DONE` | All executable gates green; code commit `e1872fa`; checkpoint recorded in `.agents/roadmap.md`, `.agents/progress.md`, and `.agents/handoff.md`. |
+
+### Verification Table — Cycle 1 QA Gate
+
+**Gate owner:** Worker C  
+**Status:** `PASS` for `tsc`, `lint`, `vitest`, `build`, and all architecture/hygiene checks. Exact npm script names confirmed against `package.json`.
+
+| Gate | Actual Command Used | Pass Condition | Status | Verbatim Evidence / Result |
+|---|---|---|---|---|
+| `tsc` | `npx tsc --noEmit` | Zero TypeScript errors under strict configuration. | `PASS` | Exit code `0`; no output (zero type diagnostics). |
+| `lint` | `npm run lint` (`eslint .`) | Zero lint errors. | `PASS` | `> car-care@0.1.0 lint` / `> eslint .`; zero findings; `LINT_EXIT=0`. |
+| `vitest` | `npm run test` (`vitest run`) | Full unit suite executes and passes. | `PASS` | `RUN  v5.1.2 /Users/pjohanzen/Documents/stuff/Car care`; `Test Files  6 passed (6)`; `Tests  152 passed (152)`; `Start at  22:19:21`; `Duration  7.22s`; `TEST_EXIT=0`. |
+| `build` | `npm run build` (`next build`) | Next.js production build completes successfully. | `PASS` | Next.js `16.5.3 (Turbopack)`; `Compiled successfully in 5.0s`; `Finished TypeScript in 6.8s`; `Generating static pages using 5 workers` `(9/9) in 552ms`; routes `/`, `/_not-found`, `/fuel`, `/garage`, `/maintenance`, `/renewals`, `/service`, `/settings` static (`○`), `/vehicles/[id]` dynamic (`ƒ`); `BUILD_EXIT=0`. |
+| `playwright` | Deferred (Cycles 3–4) | E2E specs exist before running Playwright gate. | `DEFERRED — NO E2E SPECS` | No `tests/e2e` specs exist yet; E2E remains scheduled for Cycles 3–4 per roadmap CC-017. Not a Cycle 1 gate. |
+
+**Architecture & Hygiene Checks — Cycle 1 (Worker C):**
+
+| Check | Command / Method | Result |
+|---|---|---|
+| Zero UI/hook direct Dexie or DB imports | `grep -rn "dexie\|@/lib/db" src/app src/components src/hooks` | `PASS` — no matches (`GREP_EXIT=1`, output empty). Confirmatory grep for `useLiveQuery` and `from 'dexie'`/`from "dexie"` in the same directories also returned zero matches. |
+| No auto-seeding on fresh install | `grep -rn "seedSampleGarage" src tests` + source inspection | `PASS` — single UI call site `src/app/settings/page.tsx:640` inside `handleSeed`, wired only to the `Load Sample Garage` button `onClick={() => void handleSeed()}` (line 733). Remaining hits are the repository interface, Dexie implementation, and unit tests; no mount/startup call. |
+| Fresh install renders empty states | Overview / Garage / Settings empty-state paths inspected; seed is opt-in and no-op when vehicles exist | `PASS` — fresh DB starts with no vehicles; Garage/Overview render empty states and Settings explains `Load Sample Garage`; sample data is added only by explicit click. |
+| No stray `AGENTS.md` or temp files in workspace root | `find . -maxdepth 1 \( -name "AGENTS.md" -o -name "*.tmp" -o -name "*.log" -o -name "*.bak" -o -name "*~" \)` + `ls -A` | `PASS` — no root `AGENTS.md` or temp artifacts. Root contains project files only plus expected untracked `universal_multi_agent_orchestration_prompt.md`. |
+| Commit scope excludes reference doc and governance docs | `git add src tests`; `git diff --cached --name-only`; `git status --short` | `PASS` — Cycle 1 code commit `e1872fa` stages 34 files under `src/` and `tests/` only; `universal_multi_agent_orchestration_prompt.md` remains untracked and `.agents/` committed separately. |
+| Repository boundary | `src/lib/repositories/index.ts` is the only UI-facing repository entry point; components/hooks import `@/lib/repositories`/interfaces, not the Dexie adapter | `PASS` — review + grep evidence above. |
+
+**QA gate notes:**
+
+- All Cycle 1 gates passed before any checkpoint file or commit was written.
+- `npm run test` ran 6 Vitest files (5 new Cycle 1 domain/storage suites plus the existing contracts suite) totaling 152 tests.
+- Routes `/fuel`, `/maintenance`, `/renewals`, and `/service` intentionally render `CycleTwoPlaceholder` content in Cycle 1; they are scaffolds for Cycle 2, not implemented features.
+- `universal_multi_agent_orchestration_prompt.md` remains untracked and unmodified; it is excluded from both Cycle 1 commits.
+- Any failure returns to the owning worker for a fix and re-enters review before the gate is rerun.
+
+### Review and QA Checklist
+
+- [x] Lead review of Cycle 1 deliverables against the cycle brief. (Confirmed by Active Lead authorization to run the QA gate and write the Cycle 1 checkpoint.)
+- [x] Worker C executes and records `tsc`, `lint`, `vitest`, and `build` with verbatim evidence. (All exit `0`; 6 files / 152 tests.)
+- [x] Confirm zero direct Dexie/DB imports in `src/app`, `src/components`, and `src/hooks`.
+- [x] Confirm fresh installs are empty and `seedSampleGarage` is reachable only from the Settings opt-in click handler.
+- [x] Confirm zero stray temp files or root `AGENTS.md`; reference prompt doc remains untracked.
+- [x] Record Cycle 1 commit hash `e1872fa` and update `last_green_commit` in `.agents/handoff.md`.
+- [x] Mark Cycle 1 `DONE` in `.agents/roadmap.md`, `.agents/progress.md`, and `.agents/handoff.md`.
+- [ ] Dispatch Cycle 2 — Bundled PMS, Fuel & Renewals. (`PENDING` — next exact action in `.agents/handoff.md`.)
+
+### Open Risks and Notes
+
+- **No blocking Cycle 1 risks.** The data engine, domain logic, garage CRUD, shell, and settings gates are green.
+- **Cycle 2 placeholders:** `/fuel`, `/maintenance`, `/renewals`, and `/service` render planned-feature placeholders until Cycle 2 work lands (CC-008 through CC-012).
+- **Playwright E2E still deferred:** `tests/e2e/` does not exist; E2E across mobile `390x844`, tablet `768x1024`, and desktop `1440x900` remains scheduled for Cycles 3–4.
+- **`next dev` generated files:** Next.js 16 `next dev` still writes a root `AGENTS.md` and rewrites `next-env.d.ts`; Worker C verified the root is clean and `next-env.d.ts` is in build form after `npm run build`. Future dev runs must not commit `AGENTS.md`.
+- **Checkpoint recorded:** `last_green_commit` is `e1872fa`; the `.agents/` checkpoint commit follows it. Cycle 2 — Bundled PMS, Fuel & Renewals is `PLANNED` and is the next cycle to dispatch.
 
 ## Later Cycles
 
-Cycle 0 — Bootstrap & Contracts is `DONE` at `d74d494`. Cycle 1 — Data Engine & Core Garage is **`PLANNED`** and is the next cycle to dispatch. Cycles 2–4 remain `PLANNED`. See [roadmap.md](roadmap.md) for scope and [handoff.md](handoff.md) for the next exact action.
+Cycle 0 — Bootstrap & Contracts is `DONE` at `d74d494`. Cycle 1 — Data Engine & Core Garage is `DONE` at `e1872fa`. Cycle 2 — Bundled PMS, Fuel & Renewals is **`PLANNED`** and is the next cycle to dispatch. Cycles 3–4 remain `PLANNED`. See [roadmap.md](roadmap.md) for scope and [handoff.md](handoff.md) for the next exact action.

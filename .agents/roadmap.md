@@ -2,7 +2,7 @@
 
 **Product:** Offline-first vehicle maintenance, fuel, and renewal tracker  
 **Scope:** Phase 1 MVP (Cycles 0–4)  
-**Current cycle:** Cycle 1 — Data Engine & Core Garage (`PLANNED`)  
+**Current cycle:** Cycle 2 — Bundled PMS, Fuel & Renewals (`PLANNED`)  
 **Last updated:** 2026-12-25  
 **Governing directive:** [orchestration-prompt.md](orchestration-prompt.md)
 
@@ -63,23 +63,25 @@
 
 **Checkpoint:** `DONE` 2026-12-25 — code commit `d74d494`. Worker C QA gate green on `tsc`, `lint`, `vitest` (1 file / 29 tests), and `build`; Playwright 1.66.1 + Chromium 161.0.8219.4 verified launchable, with E2E execution deferred to Cycles 3–4 because no `tests/e2e` specs exist yet (see `.agents/progress.md`).
 
-### Cycle 1 — Data Engine & Core Garage (`PLANNED`)
+### Cycle 1 — Data Engine & Core Garage (`DONE`)
 
 **Goal:** Deliver the offline local data engine, core vehicle management, and the reminder, fuel, preset, and plate-ending logic.  
 **Priority items:** CC-002 through CC-007.  
 **Depends on:** Cycle 0 contracts and a green toolchain.
 
-- [ ] Dexie.js v4 schema, versioning, and repositories implementing `src/lib/repositories/*` interfaces.
-- [ ] Dual-axis reminder engine (time/date and mileage/odometer).
-- [ ] Fuel economy calculator.
-- [ ] Preset templates: Gas/Diesel Car, Motorcycle, Hybrid/EV.
-- [ ] PH LTO plate-ending helper.
-- [ ] App shell: mobile bottom navigation + desktop sidebar + `+ Quick Log`.
-- [ ] Garage & Vehicle CRUD.
-- [ ] Quick Specs card.
-- [ ] Settings: currency/units, opt-in `Load Sample Garage`, and `Clear All Data`.
+- [x] Dexie.js v4 schema, versioning, and repositories implementing `src/lib/repositories/*` interfaces.
+- [x] Dual-axis reminder engine (time/date and mileage/odometer).
+- [x] Fuel economy calculator.
+- [x] Preset templates: Gas/Diesel Car, Motorcycle, Hybrid/EV.
+- [x] PH LTO plate-ending helper.
+- [x] App shell: mobile bottom navigation + desktop sidebar + `+ Quick Log`.
+- [x] Garage & Vehicle CRUD.
+- [x] Quick Specs card.
+- [x] Settings: currency/units, opt-in `Load Sample Garage`, and `Clear All Data`.
 
 **Exit criteria:** New domain/storage logic has passing Vitest coverage; fresh installs are empty with sample data available only via opt-in; all UI data access goes through repository interfaces; the core flows work offline.
+
+**Checkpoint:** `DONE` 2026-12-25 — code commit `e1872fa` (`feat(cycle-1): implement Dexie v4 data engine, reminder/fuel/LTO logic, app shell, garage CRUD, quick specs & settings`). Worker C QA gate green on `tsc`, `lint`, `vitest` (6 files / 152 tests), and `build`; architecture checks confirm zero `dexie`/`@/lib/db` imports in `src/app`, `src/components`, and `src/hooks`, `seedSampleGarage` is invoked only from the Settings opt-in click handler, and no stray `AGENTS.md`/temp files exist in the workspace root (see `.agents/progress.md`).
 
 ### Cycle 2 — Bundled PMS, Fuel & Renewals (`PLANNED`)
 
@@ -141,6 +143,6 @@ These items are recorded for architectural awareness only. **Do not implement th
 
 ## Sequencing Notes
 
-- Cycle 1 starts only after Cycle 0 reaches `DONE` at checkpoint, so feature work builds on reviewed contract files. (Cycle 0 is `DONE` at `d74d494`; Cycle 1 is the next cycle to dispatch.)
+- Cycle 1 starts only after Cycle 0 reaches `DONE` at checkpoint, so feature work builds on reviewed contract files. (Cycle 0 is `DONE` at `d74d494`; Cycle 1 is `DONE` at `e1872fa`; Cycle 2 is the next cycle to dispatch.)
 - Cycle 2 builds on Cycle 1 repositories and calculators; Cycle 3 builds on Cycle 2 data flows; Cycle 4 verifies everything delivered in Cycles 0–3.
 - Any scope, priority, contract, or dependency change is approved by the Active Lead and reflected in `.agents/roadmap.md` at the next checkpoint.
