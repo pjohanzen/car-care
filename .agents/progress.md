@@ -1,0 +1,115 @@
+# Car Care — Progress Log
+
+**Project:** Car Care — Phase 1 MVP  
+**Maintained by:** Designated governance writer (Cycle 0 checkpoint: Worker C; original author: Worker B)  
+**Last updated:** 2026-12-25  
+**Active Lead:** Gemini Neon High  
+**Standby Lead:** Opus 5.5 High
+
+## Cycle Index
+
+| Cycle | Name | Status | Started | Completed | Last Green Commit |
+|:---:|---|---|---|---|---|
+| 0 | Bootstrap & Contracts | `DONE` | 2026-12-25 | 2026-12-25 | `d74d494` |
+| 1 | Data Engine & Core Garage | `PLANNED` | — | — | — |
+| 2 | Bundled PMS, Fuel & Renewals | `PLANNED` | — | — | — |
+| 3 | Dashboard, Service Passport PDF & PWA | `PLANNED` | — | — | — |
+| 4 | Hardening, Accessibility & Final QA Gate | `PLANNED` | — | — | — |
+
+**Status values:** `PLANNED`, `IN_PROGRESS`, `BLOCKED`, `DONE`. A cycle is marked `DONE` only after Lead review, Worker C QA gate, and checkpoint.
+
+## Cycle 0 — Bootstrap & Contracts
+
+- **Status:** `DONE`
+- **Date started:** 2026-12-25
+- **Date completed:** 2026-12-25
+- **Last green commit:** `d74d494` (`feat(cycle-0): bootstrap Next.js 16.5, Tailwind v4, Dexie v4, configs and domain contracts`)
+- **Active Lead:** Gemini Neon High
+- **Standby Lead:** Opus 5.5 High
+- **Worker model:** DeepSeek V4 Flash 1214 High (`opencode-go/deepseek-v4.1-flash`, `variant: high` via OpenCode)
+- **Goal:** Establish a runnable, verified foundation and freeze shared contracts and governance before feature work.
+- **Dependencies:** None (initial cycle).
+
+### Cycle Assignment
+
+- **Worker A — Data / Domain / Storage:** Next.js 16.5 App Router scaffold, baseline dependencies, `src/types/domain.ts`, `src/lib/validation/schemas.ts`, and `src/lib/repositories/interfaces.ts`.
+- **Worker B — Governance & `.agents/` Documentation (Cycle 0):** `.agents/orchestration-prompt.md`, `.agents/roadmap.md`, `.agents/progress.md`, and `.agents/handoff.md` only.
+- **Worker C — QA / Testing / Verification:** Cycle 0 QA gate execution, evidence, and (after all gates passed) Cycle 0 checkpoint writing.
+- **Active Lead — Planning, contracts, review, governance, checkpoint:** No direct file edits.
+
+### Completed Deliverables
+
+| ID | Deliverable / Path | Owner | Status | Notes |
+|---|---|---|---|---|
+| C0-01 | Next.js 16.5 App Router scaffold with strict TypeScript, Tailwind CSS v4, and baseline dependencies (Dexie.js v4, Zod, Lucide, Recharts, Vitest, Playwright) | Worker A | `DONE` | Next.js 16.5.3, React 19.3.1, Tailwind CSS v4.3.5, Dexie 4.4.7, Zod 4.6.7, Vitest 5.1.2, Playwright 1.66.1; all gates green. |
+| C0-02 | `src/types/domain.ts` | Worker A | `DONE` | Shared domain types; reviewed and covered by contract tests. |
+| C0-03 | `src/lib/validation/schemas.ts` | Worker A | `DONE` | Zod validation contracts; reviewed and covered by contract tests. |
+| C0-04 | `src/lib/repositories/interfaces.ts` | Worker A | `DONE` | Repository abstraction contracts; reviewed. |
+| C0-05 | `.agents/orchestration-prompt.md` | Worker B | `DONE` | Roles, ownership rules, review loop, cycle workflow, stack constraints, and gates; accepted at checkpoint. |
+| C0-06 | `.agents/roadmap.md` | Worker B | `DONE` | Prioritized P0–P3 backlog, Cycles 0–4 breakdown, and Phase 2 exclusions; accepted and checkpointed. |
+| C0-07 | `.agents/progress.md` | Worker B | `DONE` | This chronological cycle log and verification table; completed with QA evidence and checkpoint by Worker C. |
+| C0-08 | `.agents/handoff.md` | Worker B | `DONE` | Structured frontmatter, current state, next exact action, risks, and handoff log; updated at checkpoint. |
+| C0-09 | Cycle 0 QA gate execution and evidence | Worker C | `DONE` | All executable Cycle 0 gates green; see verification table below. |
+| C0-10 | Cycle 0 checkpoint | Worker C (checkpoint writer) | `DONE` | Code commit `d74d494`; checkpoint recorded in `.agents/roadmap.md`, `.agents/progress.md`, and `.agents/handoff.md`. |
+
+### Verification Table — Cycle 0 QA Gate
+
+**Gate owner:** Worker C  
+**Status:** `PASS` for `tsc`, `lint`, `vitest`, and `build`; `playwright` browser availability verified and E2E execution deferred to Cycles 3–4 because no `tests/e2e` specs exist yet (Lead direction: do not fail Cycle 0 for missing E2E specs). Exact npm script names confirmed against `package.json`.
+
+| Gate | Actual Command Used | Pass Condition | Status | Evidence / Result |
+|---|---|---|---|---|
+| `tsc` | `npx tsc --noEmit` | Zero TypeScript errors under strict configuration. | `PASS` | Exit code `0`; no output (zero type errors). Re-run after QA cleanup: exit code `0`, no output. |
+| `lint` | `npm run lint` (`eslint .`) | Zero lint errors. | `PASS` | `> car-care@0.1.0 lint` / `> eslint .`; exit code `0`; zero findings. |
+| `vitest` | `npm run test` (`vitest run`; equivalent to `npx vitest run`) | Baseline Vitest run executes and passes. | `PASS` | Vitest `v5.1.2`; `Test Files  1 passed (1)`; `Tests  29 passed (29)`; Duration `2.43s`; exit code `0`. |
+| `build` | `npm run build` (`next build`) | Next.js production build completes successfully. | `PASS` | Next.js `16.5.3 (Turbopack)`; `Compiled successfully in 2.4s`; `Finished TypeScript in 5.1s`; `Generating static pages using 4 workers ... (3/3)`; routes `/` and `/_not-found` prerendered as static content; exit code `0`. Re-run after QA cleanup also succeeded (`Compiled successfully in 1117ms`). |
+| `playwright` | `npx playwright --version` + headless Chromium launch check; `npx playwright test` | Baseline Playwright smoke passes with no console or hydration errors; browsers installed. | `DEFERRED — NO E2E SPECS (Cycles 3–4)` | Playwright `Version 1.66.1` (exit `0`). Expected Chromium executable `chromium-1260/chrome-mac-arm64/.../Google Chrome for Testing` exists. Headless launch check output: `chromium launched: 161.0.8219.4`, `title/text ok: Car Care QA`, `chromium closed ok`. No `tests/e2e/` directory or specs exist yet, so no Playwright test run can pass; the `tests/e2e` suite is scheduled for Cycles 3–4. Not counted as a failing Cycle 0 gate per Lead direction. See E2E webServer watch item below. |
+
+**Architecture & Hygiene Checks — Cycle 0 (Worker C):**
+
+| Check | Command / Method | Result |
+|---|---|---|
+| Zero imports of `dexie` inside `src/app/` | `grep -rn "dexie" src/app` | `PASS` — no matches (`NONE`). Also zero `dexie` references anywhere in `src/` at Cycle 0. |
+| No fake/sample data auto-seeded in `src/app/` | `grep -rniE "sample\|seed\|fake\|dummy\|mock\|demo" src/app` | `PASS` — no matches (`NONE`). `src/app/` contains only `layout.tsx`, `page.tsx`, and `globals.css`; `page.tsx` renders static scaffold copy only. |
+| `.gitignore` excludes build/test artifacts | `grep -nE "^(node_modules/\|\.next/\|playwright-report/\|test-results/)$" .gitignore` | `PASS` — matches on lines 2 (`node_modules/`), 5 (`.next/`), 10 (`playwright-report/`), 11 (`test-results/`). |
+| Reference copy untouched | `git status --short` / file mtime | `PASS` — `universal_multi_agent_orchestration_prompt.md` remains untracked and unmodified (mtime 2026-12-25 21:38:47); it is excluded from both commits. |
+| Governance docs staged separately | `git add .agents` in checkpoint commit | `PASS` — Cycle 0 implementation commit `d74d494` contains only scaffold/config/contract/test files; `.agents/*` is committed in the follow-up checkpoint commit. |
+
+**QA gate notes:**
+
+- No gate above is marked passed without command output or concrete evidence.
+- **Playwright browser status:** Playwright `1.66.1` (`@playwright/test`) is installed and its Chromium build (`chromium-1260`, Chrome for Testing `161.0.8219.4`) is cached locally and launches headless successfully. A second cached build `chromium-1243` also exists. No `tests/e2e` specs exist in Cycle 0; full E2E coverage at mobile `390x844`, tablet `768x1024`, and desktop `1440x900` is scheduled for Cycles 3–4.
+- **E2E webServer watch item (Cycle 3–4):** Running `npx playwright test` with zero specs started the configured `next dev` webServer (`npm run dev -- --port 3000 --hostname 127.0.0.1`) and did not exit within ~2.5 minutes. Worker C terminated the QA-started process tree (`playwright` + its `next dev`/`next-server` children). In addition, local port `3000` was already bound on IPv6 (`*:3000`) by an unrelated Next.js `15.5.31` app; `playwright.config.ts` targets `127.0.0.1:3000` (IPv4) with `reuseExistingServer: !process.env.CI`, so the unrelated app did not satisfy the IPv4 check. When E2E specs are added in Cycles 3–4, verify the webServer starts and shuts down cleanly and that no unrelated server on port 3000 interferes.
+- **`next dev` side effect:** Next.js 16 `next dev` wrote a root `AGENTS.md` and rewrote `next-env.d.ts` to import `.next/dev/types/*`. Worker C deleted the QA-generated `AGENTS.md` (it did not exist before QA) and re-ran `npm run build`, which restored `next-env.d.ts` to its 288-byte build form (`.next/types/routes.d.ts` and `.next/types/root-params.d.ts`). `AGENTS.md` will reappear on future `next dev` runs; not changed or committed in Cycle 0.
+- Any failure returns to the owning worker for a fix and re-enters review before the gate is rerun.
+
+### Review and QA Checklist
+
+- [x] Lead review of the four `.agents/*` documents against the cycle brief. (Confirmed by Active Lead authorization to run the QA gate and write the Cycle 0 checkpoint.)
+- [x] Lead review of `src/types/domain.ts`, `src/lib/validation/schemas.ts`, and `src/lib/repositories/interfaces.ts`. (Confirmed by Active Lead authorization to write the Cycle 0 checkpoint.)
+- [x] Worker C executes and records `tsc`, `lint`, `vitest`, `build`, and `playwright` with evidence. (`playwright` browser availability verified; E2E execution deferred to Cycles 3–4 for lack of specs.)
+- [x] Confirm the scaffold has no default fake data or demo records auto-seeded.
+- [x] Record Cycle 0 commit hash and update `last_green_commit` in `.agents/handoff.md` (`d74d494`).
+- [x] Mark Cycle 0 `DONE` in `.agents/roadmap.md`, `.agents/progress.md`, and `.agents/handoff.md`.
+- [ ] Dispatch Cycle 1 — Data Engine & Core Garage. (`PENDING` — next exact action in `.agents/handoff.md`.)
+
+### Open Risks and Notes
+
+- **Toolchain compatibility confirmed for Cycle 0:** Next.js 16.5.3 + Tailwind CSS v4.3.5 + Dexie 4.4.7 install, typecheck, lint, unit test, and production build cleanly. Dexie/IndexedDB runtime behavior is not exercised yet (no repository implementation exists in Cycle 0); it will be covered by Worker A's repository tests in Cycle 1.
+- **Playwright browsers:** Playwright 1.66.1 is installed; Chromium 1260 (`161.0.8219.4`) is cached and launch-verified headless. No `tests/e2e` specs exist yet; the Playwright E2E gate is deferred to Cycles 3–4 (not a Cycle 0 blocker).
+- **E2E harness watch item:** `npx playwright test` with zero specs started `next dev` and hung >2.5 min until terminated; local port 3000 is also occupied on IPv6 by an unrelated app. Validate webServer startup/shutdown when E2E specs land in Cycles 3–4.
+- **`next dev` generated files:** Next.js 16 `next dev` generates a root `AGENTS.md` and rewrites `next-env.d.ts` for dev routes. QA restored the tree (removed `AGENTS.md`, rebuilt `next-env.d.ts`); future dev runs will re-create `AGENTS.md`.
+- **Checkpoint recorded:** `last_green_commit` is `d74d494`; the `.agents/` checkpoint commit follows it. Cycle 1 — Data Engine & Core Garage is `PLANNED` and not yet started.
+
+### Activity Log
+
+| Date | Actor | Entry |
+|---|---|---|
+| 2026-12-25 | Active Lead (Gemini Neon High) | Fresh start initialized; Standby Lead set to Opus 5.5 High. Cycle 0 — Bootstrap & Contracts started. Workers A and B dispatched in parallel; Cycle 0 QA gate pending with Worker C. |
+| 2026-12-25 | Worker B | Authored `.agents/orchestration-prompt.md`, `.agents/roadmap.md`, `.agents/progress.md`, and `.agents/handoff.md`; submitted for Lead review and QA gate. |
+| 2026-12-25 | Worker C | QA gate executed and passed: `npx tsc --noEmit` exit `0`; `npm run lint` exit `0`; `npm run test` 1 file / 29 tests passed, exit `0`; `npm run build` Next.js 16.5.3 compiled successfully, exit `0`. Playwright 1.66.1 + Chromium 161.0.8219.4 launch-verified headless; E2E deferred to Cycles 3–4 (no specs yet). Architecture/hygiene checks passed (no `dexie` in `src/app`, no fake/sample data in `src/app`, `.gitignore` covers artifacts). |
+| 2026-12-25 | Worker C (Cycle 0 checkpoint writer) | Committed Cycle 0 implementation as `d74d494`; marked Cycle 0 `DONE` in `.agents/roadmap.md`, `.agents/progress.md`, and `.agents/handoff.md`; set next cycle to Cycle 1 — Data Engine & Core Garage (`PLANNED`); committed `.agents/` checkpoint separately. |
+
+## Later Cycles
+
+Cycle 0 — Bootstrap & Contracts is `DONE` at `d74d494`. Cycle 1 — Data Engine & Core Garage is **`PLANNED`** and is the next cycle to dispatch. Cycles 2–4 remain `PLANNED`. See [roadmap.md](roadmap.md) for scope and [handoff.md](handoff.md) for the next exact action.
