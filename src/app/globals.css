@@ -1,22 +1,144 @@
 @import "tailwindcss";
 
-:root {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
-    Roboto, "Helvetica Neue", Arial, sans-serif;
+@theme inline {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
     "Courier New", monospace;
 }
 
-@theme inline {
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-mono);
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    color-scheme: light;
+    /* Keep anchored targets clear of the sticky mobile header and bottom nav. */
+    scroll-padding-top: 4.5rem;
+    scroll-padding-bottom: 6rem;
+  }
+
+  @media (min-width: 1024px) {
+    html {
+      scroll-padding-top: 1rem;
+      scroll-padding-bottom: 1rem;
+    }
+  }
+
+  body {
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-sky-600);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--color-sky-100);
+    color: var(--color-slate-900);
+  }
 }
 
-html {
-  -webkit-text-size-adjust: 100%;
+@layer components {
+  /* Cards ------------------------------------------------------------------ */
+  .cc-card {
+    @apply rounded-2xl border border-slate-200 bg-white shadow-sm;
+  }
+
+  /* Buttons ---------------------------------------------------------------- */
+  .cc-btn {
+    @apply inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-lg px-3.5 text-center text-sm font-semibold select-none transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .cc-btn:focus-visible,
+  .cc-icon-btn:focus-visible {
+    outline: 2px solid var(--color-sky-600);
+    outline-offset: 2px;
+  }
+
+  .cc-btn-primary {
+    @apply bg-sky-700 text-white hover:bg-sky-800 active:bg-sky-900;
+  }
+
+  .cc-btn-secondary {
+    @apply border border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50 active:bg-slate-100;
+  }
+
+  .cc-btn-ghost {
+    @apply text-slate-600 hover:bg-slate-100 hover:text-slate-900;
+  }
+
+  .cc-btn-danger {
+    @apply bg-rose-600 text-white hover:bg-rose-700 active:bg-rose-800;
+  }
+
+  .cc-btn-danger-outline {
+    @apply border border-rose-300 bg-white text-rose-700 hover:border-rose-400 hover:bg-rose-50 active:bg-rose-100;
+  }
+
+  .cc-icon-btn {
+    @apply inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  /* Forms ------------------------------------------------------------------ */
+  .cc-input {
+    @apply min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-xs transition placeholder:text-slate-400 focus:border-sky-600 focus:ring-2 focus:ring-sky-600/20 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500;
+  }
+
+  .cc-input[aria-invalid="true"] {
+    @apply border-rose-400 focus:border-rose-500 focus:ring-rose-500/20;
+  }
+
+  .cc-label {
+    @apply mb-1.5 block text-sm font-medium text-slate-700;
+  }
+
+  .cc-hint {
+    @apply mt-1.5 text-xs leading-5 text-slate-500;
+  }
+
+  .cc-error {
+    @apply mt-1.5 flex items-start gap-1 text-xs leading-5 font-medium text-rose-700;
+  }
+
+  /* Badges & feedback ------------------------------------------------------ */
+  .cc-chip {
+    @apply inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap;
+  }
+
+  .cc-toast {
+    @apply fixed right-4 bottom-40 z-50 flex max-w-[calc(100vw-2rem)] items-start gap-2 rounded-xl border border-slate-800 bg-slate-900 px-4 py-3 text-sm leading-5 font-medium text-white shadow-xl lg:bottom-6;
+  }
+
+  /* Loading skeleton shimmer container -------------------------------------- */
+  .cc-skeleton-region {
+    @apply animate-pulse;
+  }
 }
 
-body {
-  font-family: var(--font-sans);
-  text-rendering: optimizeLegibility;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  body {
+    background: #ffffff !important;
+  }
+
+  .cc-card {
+    box-shadow: none !important;
+  }
 }
