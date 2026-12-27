@@ -9,13 +9,17 @@ import {
   type FormEvent,
 } from 'react';
 import {
+  CheckCircle2,
   CircleAlert,
   Hammer,
   Info,
   Loader2,
+  Package,
   Paperclip,
   Plus,
+  Store,
   Trash2,
+  TrendingDown,
   Wrench,
   X,
 } from 'lucide-react';
@@ -37,9 +41,11 @@ import type {
   BundledServiceVisitInput,
   MaintenanceCategory,
   MaintenanceItem,
+  PartInventoryItem,
   ReminderStatus,
   ServiceLogItem,
   ServiceLogWithDetails,
+  ShopProfile,
   Vehicle,
 } from '@/types/domain';
 
@@ -60,6 +66,10 @@ interface BundledVisitModalProps {
   defaultVehicleId?: string;
   /** Optional maintenance item to pre-check when creating a new visit. */
   defaultMaintenanceItemId?: string;
+  /** Saved shop profiles for the Shop / Mechanic picker. */
+  shops?: ShopProfile[];
+  /** Parts inventory available for the "Use Parts from Shelf" picker. */
+  partsInventory?: PartInventoryItem[];
   onSaved?: (visit: ServiceLogWithDetails, mode: BundledVisitSaveMode) => void;
 }
 
@@ -101,6 +111,13 @@ interface RepairRow {
   partsCost: string;
   laborCost: string;
   notes: string;
+  /** Set when the repair row was auto-added from the parts shelf. */
+  shelfPartId?: string;
+}
+
+interface ChosenShelfPart {
+  partId: string;
+  quantityUsed: number;
 }
 
 interface NewFilePayload {
@@ -234,6 +251,11 @@ function roundMoney(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
+function formatQuantity(value: number): string {
+  const safe = Number.isFinite(value) ? value : 0;
+  return safe.toLocaleString('en-US', { maximumFractionDigits: 3 });
+}
+
 function removeError(errors: VisitErrors, id: string): VisitErrors {
   if (!(id in errors)) return errors;
   const next = { ...errors };
@@ -328,6 +350,8 @@ export function BundledVisitModal({
   existingAttachments = [],
   defaultVehicleId,
   defaultMaintenanceItemId,
+  shops = [],
+  partsInventory = [],
   onSaved,
 }: BundledVisitModalProps) {
   const isEdit = Boolean(existing);
@@ -354,6 +378,23 @@ export function BundledVisitModal({
     () => existing?.log.warrantyExpiryDate ?? '',
   );
   const [notes, setNotes] = useState<string>(() => existing?.log.notes ?? '');
+  const [shopId, setShopId] = useState<string | null>(() => existing?.log.shopId ?? null);
+  const [estimatedShopCost, setEstimatedShopCost] = useState<string>(() =>
+    existing?.log.estimatedShopCost != null ? String(existing.log.estimatedShopCost) : '',
+  );
+  const [chosenParts, setChosenParts] = useState<ChosenShelfPart[]>(() =>
+    (existing?.log.partsUsed ?? []).map((usage) => ({
+      partId: usage.partId,
+      quantityUsed: usage.quantityUsed,
+    })),
+  );
+  const [selectedPartId, setSelectedPartId] = useState('');
+  const [partQty, setPartQty] = useState('1');
+  const [addPartLineItem, setAddPartLineItem] = useState(true);
+  const [partPickerError, setPartPickerError] = useState<string | null>(null);
+  const [savingShop, setSavingShop] = useState(false);
+  const [shopSaveError, setShopSaveError] = useState<string | null>(null);
+  const [shopSavedMessage, setShopSavedMessage] = useState<string | null>(null);
 
   const [scheduledRows, setScheduledRows] = useState<ScheduledRow[]>(() => {
     const vehicle = findInitialVehicle(vehicles, existing, defaultVehicleId);
@@ -418,12 +459,211 @@ export function BundledVisitModal({
   );
   const grandTotal = roundMoney(partsSubtotal + laborSubtotal);
 
+  // Saved shop picker + save-as-profile state.
+  const sortedShops = [...shops].sort((a, b) => {
+    if (a.isFavorite !== b.isFavorite) return a.isFavorite ? -1 : 1;
+    return a.name.localeCompare(b.name);
+  });
+  const trimmedShopName = shopName.trim();
+  const matchingSavedShop = trimmedShopName
+    ? (shops.find(
+        (shop) => shop.name.trim().toLowerCase() === trimmedShopName.toLowerCase(),
+      ) ?? null)
+    : null;
+  const canSaveShopProfile =
+    !isDiy && trimmedShopName.length > 0 && !shopId && !matchingSavedShop;
+
+  // DIY estimated shop quote.
+  const trimmedEstimate = estimatedShopCost.trim();
+  const parsedEstimate = trimmedEstimate === '' ? null : Number(trimmedEstimate);
+  const estimateIsValid =
+    parsedEstimate !== null && Number.isFinite(parsedEstimate) && parsedEstimate >= 0;
+  const estimatedSavings =
+    isDiy && estimateIsValid && parsedEstimate !== null && parsedEstimate > grandTotal
+      ? roundMoney(parsedEstimate - grandTotal)
+      : null;
+
+  // Parts shelf picker state.
+  const existingPartUsage = new Map<string, number>();
+  for (const usage of existing?.log.partsUsed ?? []) {
+    const previousQty = existingPartUsage.get(usage.partId) ?? 0;
+    existingPartUsage.set(usage.partId, previousQty + usage.quantityUsed);
+  }
+  const chosenQtyByPart = new Map<string, number>();
+  for (const chosen of chosenParts) {
+    const previousQty = chosenQtyByPart.get(chosen.partId) ?? 0;
+    chosenQtyByPart.set(chosen.partId, previousQty + chosen.quantityUsed);
+  }
+  const eligibleParts = partsInventory.filter(
+    (part) => !part.vehicleId || part.vehicleId === selectedVehicle?.id,
+  );
+  const getPartVisitStock = (part: PartInventoryItem): number => {
+    const existingQty = existingPartUsage.get(part.id) ?? 0;
+    return Math.max(0, Math.round((part.quantity + existingQty) * 1000) / 1000);
+  };
+  const getPartRemainingStock = (part: PartInventoryItem): number => {
+    const existingQty = existingPartUsage.get(part.id) ?? 0;
+    const chosenQty = chosenQtyByPart.get(part.id) ?? 0;
+    return Math.max(0, Math.round((part.quantity + existingQty - chosenQty) * 1000) / 1000);
+  };
+  const chosenPartDetails = chosenParts.map((chosen) => {
+    const part = partsInventory.find((item) => item.id === chosen.partId) ?? null;
+    const snapshot =
+      existing?.log.partsUsed?.find((usage) => usage.partId === chosen.partId) ?? null;
+    const name = part?.name ?? snapshot?.partName ?? 'Removed part';
+    const unit = part?.unit ?? snapshot?.unit ?? 'pcs';
+    const unitCost = part?.unitCost ?? snapshot?.unitCost ?? 0;
+    return {
+      ...chosen,
+      name,
+      unit,
+      totalCost: roundMoney(chosen.quantityUsed * unitCost),
+    };
+  });
+
   const handleClose = () => {
     if (submittingRef.current) return;
     onClose();
   };
 
   const clearVisitError = (id: string) => setErrors((previous) => removeError(previous, id));
+
+  const handleModeChange = (nextIsDiy: boolean) => {
+    if (nextIsDiy === isDiy) return;
+    setIsDiy(nextIsDiy);
+    setErrors((previous) => removeError(previous, 'visit-estimated-shop-cost'));
+    setSubmitError(null);
+    if (!nextIsDiy) setEstimatedShopCost('');
+  };
+
+  const handleSavedShopChange = (nextShopId: string) => {
+    setShopSavedMessage(null);
+    setShopSaveError(null);
+    clearVisitError('visit-shop');
+    if (!nextShopId) {
+      const previousShop = shopId ? (shops.find((shop) => shop.id === shopId) ?? null) : null;
+      setShopId(null);
+      if (previousShop && shopName.trim() === previousShop.name.trim()) {
+        setShopName('');
+      }
+      return;
+    }
+    const shop = shops.find((item) => item.id === nextShopId) ?? null;
+    setShopId(nextShopId);
+    if (shop) setShopName(shop.name);
+  };
+
+  const handleShopNameChange = (value: string) => {
+    setShopName(value);
+    clearVisitError('visit-shop');
+    setShopSaveError(null);
+    setShopSavedMessage(null);
+    if (shopId) {
+      const linkedShop = shops.find((shop) => shop.id === shopId) ?? null;
+      if (!linkedShop || value.trim() !== linkedShop.name.trim()) {
+        setShopId(null);
+      }
+    }
+  };
+
+  const handleSaveShopProfile = async () => {
+    const name = shopName.trim();
+    if (!name || savingShop) return;
+    if (name.length > 200) {
+      setErrors((previous) => ({
+        ...previous,
+        'visit-shop': 'Keep the shop name to 200 characters or fewer.',
+      }));
+      return;
+    }
+    setSavingShop(true);
+    setShopSaveError(null);
+    setShopSavedMessage(null);
+    try {
+      const created = await getRepositories().shops.create({ name, isFavorite: false });
+      setShopId(created.id);
+      setShopName(created.name);
+      setShopSavedMessage(`Saved “${created.name}” to your Shops directory.`);
+    } catch (err) {
+      setShopSaveError(
+        getErrorMessage(err, 'Could not save this shop profile. Please try again.'),
+      );
+    } finally {
+      setSavingShop(false);
+    }
+  };
+
+  const handleAddShelfPart = () => {
+    setPartPickerError(null);
+    const part = eligibleParts.find((item) => item.id === selectedPartId) ?? null;
+    if (!part) {
+      setPartPickerError('Choose a part from your shelf.');
+      return;
+    }
+    const trimmedQty = partQty.trim();
+    const parsedQty = trimmedQty === '' ? Number.NaN : Number(trimmedQty);
+    if (!Number.isFinite(parsedQty) || parsedQty <= 0) {
+      setPartPickerError('Enter a quantity greater than 0.');
+      return;
+    }
+    const qty = Math.round(parsedQty * 1000) / 1000;
+    if (qty <= 0) {
+      setPartPickerError('Enter a quantity greater than 0.');
+      return;
+    }
+    const remaining = getPartRemainingStock(part);
+    if (qty > remaining + 1e-9) {
+      setPartPickerError(
+        remaining <= 0
+          ? `No stock left for ${part.name} on this visit.`
+          : `Only ${formatQuantity(remaining)} ${part.unit} of ${part.name} available.`,
+      );
+      return;
+    }
+
+    setChosenParts((previous) => {
+      const existingChosen = previous.find((entry) => entry.partId === part.id);
+      if (existingChosen) {
+        return previous.map((entry) =>
+          entry.partId === part.id
+            ? {
+                ...entry,
+                quantityUsed:
+                  Math.round((entry.quantityUsed + qty) * 1000) / 1000,
+              }
+            : entry,
+        );
+      }
+      return [...previous, { partId: part.id, quantityUsed: qty }];
+    });
+
+    if (addPartLineItem) {
+      repairCounterRef.current += 1;
+      const key = `new-repair-${repairCounterRef.current}`;
+      const partsCost = roundMoney(qty * part.unitCost);
+      setRepairRows((previous) => [
+        ...previous,
+        {
+          key,
+          name: part.name,
+          partsCost: String(partsCost),
+          laborCost: '0',
+          notes: '',
+          shelfPartId: part.id,
+        },
+      ]);
+      setErrors((previous) => removeError(previous, 'visit-items'));
+    }
+
+    setSelectedPartId('');
+    setPartQty('1');
+  };
+
+  const handleRemoveShelfPart = (partId: string) => {
+    setChosenParts((previous) => previous.filter((entry) => entry.partId !== partId));
+    setRepairRows((previous) => previous.filter((row) => row.shelfPartId !== partId));
+    setPartPickerError(null);
+  };
 
   const handleVehicleChange = (nextVehicleId: string) => {
     if (isEdit) return;
@@ -433,6 +673,11 @@ export function BundledVisitModal({
     setScheduledRows(
       buildScheduledRows(nextVehicle, maintenanceItems, settings, today, null, defaultMaintenanceItemId),
     );
+    setSelectedPartId('');
+    setPartQty('1');
+    setPartPickerError(null);
+    setChosenParts([]);
+    setRepairRows((previous) => previous.filter((row) => !row.shelfPartId));
     setErrors({});
     setSubmitError(null);
   };
@@ -559,6 +804,16 @@ export function BundledVisitModal({
     if (warrantyExpiryDate.trim() !== '' && !isValidIsoDate(warrantyExpiryDate.trim())) {
       nextErrors['visit-warranty'] = 'Enter a valid warranty expiry date.';
     }
+    if (isDiy) {
+      const trimmedEstimateValue = estimatedShopCost.trim();
+      if (trimmedEstimateValue !== '') {
+        const value = Number(trimmedEstimateValue);
+        if (!Number.isFinite(value) || value < 0) {
+          nextErrors['visit-estimated-shop-cost'] =
+            'Enter a valid estimated shop quote of 0 or more.';
+        }
+      }
+    }
     if (notes.trim().length > 4000) {
       nextErrors['visit-notes'] = 'Notes must be 4,000 characters or fewer.';
     }
@@ -640,6 +895,17 @@ export function BundledVisitModal({
       })),
     ];
 
+    const trimmedEstimateInput = estimatedShopCost.trim();
+    const parsedEstimateInput =
+      trimmedEstimateInput === '' ? null : Number(trimmedEstimateInput);
+    const estimatedShopCostPayload =
+      isDiy &&
+      parsedEstimateInput !== null &&
+      Number.isFinite(parsedEstimateInput) &&
+      parsedEstimateInput >= 0
+        ? roundMoney(parsedEstimateInput)
+        : null;
+
     const input: BundledServiceVisitInput = {
       ...(existing ? { id: existing.log.id } : {}),
       vehicleId: selectedVehicle.id,
@@ -648,6 +914,12 @@ export function BundledVisitModal({
       title: trimmedTitle,
       isDiy,
       ...(isDiy ? {} : shopName.trim() ? { shopName: shopName.trim() } : {}),
+      shopId: isDiy ? null : shopId,
+      estimatedShopCost: estimatedShopCostPayload,
+      partsUsed: chosenParts.map((entry) => ({
+        partId: entry.partId,
+        quantityUsed: entry.quantityUsed,
+      })),
       warrantyExpiryDate: warrantyExpiryDate.trim() || null,
       ...(notes.trim() ? { notes: notes.trim() } : {}),
       items,
@@ -874,7 +1146,7 @@ export function BundledVisitModal({
                       name="visit-performed-by"
                       value="shop"
                       checked={!isDiy}
-                      onChange={() => setIsDiy(false)}
+                      onChange={() => handleModeChange(false)}
                       disabled={submitting}
                       className="sr-only"
                     />
@@ -904,7 +1176,7 @@ export function BundledVisitModal({
                       name="visit-performed-by"
                       value="diy"
                       checked={isDiy}
-                      onChange={() => setIsDiy(true)}
+                      onChange={() => handleModeChange(true)}
                       disabled={submitting}
                       className="sr-only"
                     />
@@ -926,34 +1198,140 @@ export function BundledVisitModal({
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {!isDiy ? (
+                  <>
+                    <div>
+                      <label htmlFor="visit-shop-saved" className="cc-label">
+                        Saved Shop <span className="font-normal text-slate-400">(optional)</span>
+                      </label>
+                      <select
+                        id="visit-shop-saved"
+                        className="cc-input"
+                        value={shopId ?? ''}
+                        onChange={(event) => handleSavedShopChange(event.target.value)}
+                        disabled={submitting || savingShop}
+                      >
+                        <option value="">Custom / Unlisted Shop</option>
+                        {shopId && !shops.some((shop) => shop.id === shopId) ? (
+                          <option value={shopId}>{shopName.trim() || 'Saved shop'}</option>
+                        ) : null}
+                        {sortedShops.map((shop) => (
+                          <option key={shop.id} value={shop.id}>
+                            {shop.isFavorite ? `★ ${shop.name}` : shop.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label htmlFor="visit-shop" className="cc-label">
+                        Shop / Mechanic Name{' '}
+                        <span className="font-normal text-slate-400">(optional)</span>
+                      </label>
+                      <div className="flex flex-wrap items-stretch gap-2">
+                        <input
+                          id="visit-shop"
+                          type="text"
+                          className="cc-input min-w-0 flex-1"
+                          placeholder="e.g. Casa Service Center"
+                          maxLength={200}
+                          value={shopName}
+                          onChange={(event) => handleShopNameChange(event.target.value)}
+                          aria-invalid={errors['visit-shop'] ? true : undefined}
+                          aria-describedby={errors['visit-shop'] ? 'visit-shop-error' : undefined}
+                          disabled={submitting}
+                          autoComplete="off"
+                        />
+                        {canSaveShopProfile ? (
+                          <button
+                            type="button"
+                            className="cc-btn cc-btn-secondary min-h-[44px] shrink-0 px-3 text-xs"
+                            onClick={() => void handleSaveShopProfile()}
+                            disabled={submitting || savingShop}
+                          >
+                            {savingShop ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                            ) : (
+                              <Store className="h-4 w-4" aria-hidden="true" />
+                            )}
+                            {savingShop ? 'Saving…' : 'Save as Shop Profile'}
+                          </button>
+                        ) : null}
+                      </div>
+                      {errors['visit-shop'] ? (
+                        <FieldError id="visit-shop" message={errors['visit-shop']} />
+                      ) : null}
+                      {shopSaveError ? (
+                        <p role="alert" className="cc-error">
+                          <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span className="min-w-0">{shopSaveError}</span>
+                        </p>
+                      ) : null}
+                      {shopSavedMessage ? (
+                        <p
+                          role="status"
+                          className="mt-1.5 flex items-start gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs leading-5 font-medium text-emerald-800"
+                        >
+                          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span className="min-w-0">{shopSavedMessage}</span>
+                        </p>
+                      ) : null}
+                    </div>
+                  </>
+                ) : (
                   <div>
-                    <label htmlFor="visit-shop" className="cc-label">
-                      Shop / Mechanic Name{' '}
-                      <span className="font-normal text-slate-400">(optional)</span>
+                    <label htmlFor="visit-estimated-shop-cost" className="cc-label">
+                      Estimated Shop Quote (optional)
                     </label>
-                    <input
-                      id="visit-shop"
-                      type="text"
-                      className="cc-input"
-                      placeholder="e.g. Casa Service Center"
-                      maxLength={200}
-                      value={shopName}
-                      onChange={(event) => {
-                        setShopName(event.target.value);
-                        clearVisitError('visit-shop');
-                      }}
-                      aria-invalid={errors['visit-shop'] ? true : undefined}
-                      aria-describedby={errors['visit-shop'] ? 'visit-shop-error' : undefined}
-                      disabled={submitting}
-                      autoComplete="off"
-                    />
-                    {errors['visit-shop'] ? (
-                      <FieldError id="visit-shop" message={errors['visit-shop']} />
+                    <div className="relative">
+                      <span
+                        className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-slate-500"
+                        aria-hidden="true"
+                      >
+                        {settings.currencySymbol}
+                      </span>
+                      <input
+                        id="visit-estimated-shop-cost"
+                        type="number"
+                        inputMode="decimal"
+                        step="0.01"
+                        min={0}
+                        className="cc-input pl-9 tabular-nums"
+                        placeholder="0.00"
+                        value={estimatedShopCost}
+                        onChange={(event) => {
+                          setEstimatedShopCost(event.target.value);
+                          clearVisitError('visit-estimated-shop-cost');
+                        }}
+                        aria-invalid={errors['visit-estimated-shop-cost'] ? true : undefined}
+                        aria-describedby={
+                          errors['visit-estimated-shop-cost']
+                            ? 'visit-estimated-shop-cost-error'
+                            : 'visit-estimated-shop-cost-hint'
+                        }
+                        disabled={submitting}
+                      />
+                    </div>
+                    {errors['visit-estimated-shop-cost'] ? (
+                      <FieldError
+                        id="visit-estimated-shop-cost"
+                        message={errors['visit-estimated-shop-cost']}
+                      />
+                    ) : (
+                      <p id="visit-estimated-shop-cost-hint" className="cc-hint">
+                        Enter what a shop quoted for this job to track DIY savings.
+                      </p>
+                    )}
+                    {estimatedSavings != null ? (
+                      <p className="mt-2">
+                        <Badge tone="emerald" icon={TrendingDown} className="tabular-nums">
+                          Est. DIY savings: {formatCurrency(estimatedSavings, settings)}
+                        </Badge>
+                      </p>
                     ) : null}
                   </div>
-                ) : null}
+                )}
 
-                <div className={isDiy ? 'sm:col-span-2' : undefined}>
+                <div>
                   <label htmlFor="visit-warranty" className="cc-label">
                     Warranty Expiry Date{' '}
                     <span className="font-normal text-slate-400">(optional)</span>
@@ -1123,6 +1501,157 @@ export function BundledVisitModal({
                     );
                   })}
                 </ul>
+              )}
+            </section>
+
+            {/* Use Parts from Shelf */}
+            <section aria-labelledby="visit-shelf-parts-heading" className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3
+                  id="visit-shelf-parts-heading"
+                  className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-slate-500 uppercase"
+                >
+                  <Package className="h-3.5 w-3.5" aria-hidden="true" />
+                  Use Parts from Shelf
+                </h3>
+                {chosenParts.length > 0 ? (
+                  <Badge tone="emerald">
+                    {chosenParts.length} {chosenParts.length === 1 ? 'part' : 'parts'} selected
+                  </Badge>
+                ) : null}
+              </div>
+
+              {eligibleParts.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-600">
+                  No parts on your shelf match this vehicle yet. Add parts on the Parts Shelf page and
+                  they&apos;ll appear here with live stock counts.
+                </p>
+              ) : (
+                <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 sm:p-3.5">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-12 sm:items-end">
+                    <div className="sm:col-span-7">
+                      <label htmlFor="visit-part-select" className="cc-label text-xs">
+                        Part from Shelf
+                      </label>
+                      <select
+                        id="visit-part-select"
+                        className="cc-input"
+                        value={selectedPartId}
+                        onChange={(event) => {
+                          setSelectedPartId(event.target.value);
+                          setPartPickerError(null);
+                        }}
+                        disabled={submitting}
+                      >
+                        <option value="">Choose a part…</option>
+                        {eligibleParts.map((part) => (
+                          <option key={part.id} value={part.id}>
+                            {`${part.name} (${formatQuantity(getPartVisitStock(part))} ${part.unit} in stock · ${formatCurrency(part.unitCost, settings)}/${part.unit})`}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label htmlFor="visit-part-qty" className="cc-label text-xs">
+                        Qty
+                      </label>
+                      <input
+                        id="visit-part-qty"
+                        type="number"
+                        inputMode="decimal"
+                        step="any"
+                        min={0}
+                        className="cc-input tabular-nums"
+                        value={partQty}
+                        onChange={(event) => {
+                          setPartQty(event.target.value);
+                          setPartPickerError(null);
+                        }}
+                        disabled={submitting}
+                      />
+                    </div>
+
+                    <div className="sm:col-span-3">
+                      <button
+                        type="button"
+                        className="cc-btn cc-btn-secondary min-h-[44px] w-full px-3 text-xs"
+                        onClick={handleAddShelfPart}
+                        disabled={submitting}
+                      >
+                        <Plus className="h-4 w-4" aria-hidden="true" />
+                        Add Part
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 flex items-start gap-2">
+                    <input
+                      id="visit-part-add-line-item"
+                      type="checkbox"
+                      checked={addPartLineItem}
+                      onChange={(event) => setAddPartLineItem(event.target.checked)}
+                      disabled={submitting}
+                      aria-describedby="visit-part-add-line-item-hint"
+                      className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-slate-300 accent-sky-700"
+                    />
+                    <div className="min-w-0">
+                      <label
+                        htmlFor="visit-part-add-line-item"
+                        className="cursor-pointer text-xs font-medium text-slate-800"
+                      >
+                        Add part cost as editable line item
+                      </label>
+                      <p id="visit-part-add-line-item-hint" className="text-xs leading-5 text-slate-500">
+                        Adds a repair line item with the shelf cost so totals update — you can edit it
+                        before saving.
+                      </p>
+                    </div>
+                  </div>
+
+                  {partPickerError ? (
+                    <p role="alert" className="cc-error">
+                      <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span className="min-w-0">{partPickerError}</span>
+                    </p>
+                  ) : null}
+
+                  {chosenPartDetails.length > 0 ? (
+                    <ul className="mt-3 space-y-1.5" aria-label="Chosen shelf parts">
+                      {chosenPartDetails.map((chosen) => (
+                        <li
+                          key={chosen.partId}
+                          className="flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-white px-3 py-2 text-xs"
+                        >
+                          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-slate-700">
+                            <span className="font-semibold text-slate-900">{chosen.name}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="tabular-nums">
+                              {formatQuantity(chosen.quantityUsed)} {chosen.unit}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-semibold text-slate-900 tabular-nums">
+                              {formatCurrency(chosen.totalCost, settings)}
+                            </span>
+                          </span>
+                          <button
+                            type="button"
+                            className="cc-btn cc-btn-ghost min-h-[36px] shrink-0 px-2 text-xs text-rose-700 hover:bg-rose-50 hover:text-rose-800"
+                            onClick={() => handleRemoveShelfPart(chosen.partId)}
+                            disabled={submitting}
+                            aria-label={`Remove ${chosen.name} from this visit`}
+                          >
+                            Remove
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-2 text-xs leading-5 text-slate-500">
+                      Shelf parts you add here are deducted from inventory when you save this visit.
+                    </p>
+                  )}
+                </div>
               )}
             </section>
 

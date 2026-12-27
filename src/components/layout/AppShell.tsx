@@ -11,9 +11,12 @@ import {
   Fuel,
   Info,
   LayoutDashboard,
+  Menu,
+  Package,
   Plus,
   Settings,
   ShieldCheck,
+  Store,
   Wrench,
   type LucideIcon,
 } from 'lucide-react';
@@ -37,6 +40,8 @@ const PRIMARY_NAV: NavItem[] = [
   { href: '/service', label: 'Service History', icon: ClipboardList },
   { href: '/fuel', label: 'Fuel Log', icon: Fuel },
   { href: '/renewals', label: 'Renewals', icon: ShieldCheck },
+  { href: '/parts', label: 'Parts Shelf', icon: Package },
+  { href: '/shops', label: 'Shops', icon: Store },
   { href: '/settings', label: 'Settings', icon: Settings },
 ];
 
@@ -46,6 +51,13 @@ const MOBILE_NAV: NavItem[] = [
   { href: '/maintenance', label: 'Schedule', icon: Wrench },
   { href: '/fuel', label: 'Fuel', icon: Fuel },
   { href: '/settings', label: 'Settings', icon: Settings },
+];
+
+const MOBILE_MORE_NAV: NavItem[] = [
+  { href: '/service', label: 'Service History', icon: ClipboardList },
+  { href: '/renewals', label: 'Renewals', icon: ShieldCheck },
+  { href: '/parts', label: 'Parts Shelf', icon: Package },
+  { href: '/shops', label: 'Shops', icon: Store },
 ];
 
 function isNavActive(pathname: string | null, item: NavItem): boolean {
@@ -73,8 +85,12 @@ export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname();
   const [quickLogOpen, setQuickLogOpen] = useState(false);
   const [addVehicleOpen, setAddVehicleOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [toast, setToast] = useState<{ message: string; tone: 'success' | 'warning' } | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const moreMenuRef = useRef<HTMLDivElement>(null);
+
+  const closeMore = useCallback(() => setMoreOpen(false), []);
 
   const notify = useCallback((message: string, tone: 'success' | 'warning' = 'success') => {
     setToast({ message, tone });
@@ -91,6 +107,28 @@ export function AppShell({ children }: AppShellProps) {
     },
     [],
   );
+
+  // Close the mobile quick-links menu on Escape or outside pointer interaction.
+  useEffect(() => {
+    if (!moreOpen) return;
+
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') setMoreOpen(false);
+    };
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(event.target as Node)) {
+        setMoreOpen(false);
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('pointerdown', handlePointerDown);
+    };
+  }, [moreOpen]);
 
   const openQuickLog = useCallback(() => setQuickLogOpen(true), []);
   const closeQuickLog = useCallback(() => setQuickLogOpen(false), []);
@@ -187,13 +225,62 @@ export function AppShell({ children }: AppShellProps) {
           </span>
           <span className="text-base font-bold tracking-tight text-slate-900">Car Care</span>
         </Link>
-        <Link
-          href="/settings"
-          aria-label="Open settings"
-          className={`cc-icon-btn -mr-2 ${pathname === '/settings' || pathname === '/settings/' ? 'bg-sky-50 text-sky-700' : ''}`}
-        >
-          <Settings className="h-5 w-5" aria-hidden="true" />
-        </Link>
+        <div ref={moreMenuRef} className="relative flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setMoreOpen((open) => !open)}
+            aria-label="More pages"
+            aria-haspopup="true"
+            aria-expanded={moreOpen}
+            aria-controls="mobile-more-menu"
+            className={`cc-icon-btn print:hidden ${moreOpen ? 'bg-sky-50 text-sky-700' : ''}`}
+          >
+            <Menu className="h-5 w-5" aria-hidden="true" />
+          </button>
+          <Link
+            href="/settings"
+            aria-label="Open settings"
+            className={`cc-icon-btn print:hidden ${
+              pathname === '/settings' || pathname === '/settings/' ? 'bg-sky-50 text-sky-700' : ''
+            }`}
+          >
+            <Settings className="h-5 w-5" aria-hidden="true" />
+          </Link>
+          {moreOpen ? (
+            <nav
+              id="mobile-more-menu"
+              aria-label="More pages"
+              className="print:hidden absolute top-full right-0 z-30 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl"
+            >
+              <ul className="space-y-0.5">
+                {MOBILE_MORE_NAV.map((item) => {
+                  const active = isNavActive(pathname, item);
+                  const Icon = item.icon;
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        onClick={closeMore}
+                        aria-current={active ? 'page' : undefined}
+                        className={`flex min-h-[44px] items-center gap-2.5 rounded-lg px-3 text-sm font-medium transition-colors ${
+                          active
+                            ? 'bg-sky-50 text-sky-800'
+                            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                        }`}
+                      >
+                        <Icon
+                          className={`h-4 w-4 shrink-0 ${active ? 'text-sky-700' : 'text-slate-400'}`}
+                          aria-hidden="true"
+                        />
+                        {item.label}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </nav>
+          ) : null}
+        </div>
       </header>
 
       {/* Content column */}

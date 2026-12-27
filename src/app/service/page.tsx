@@ -18,13 +18,16 @@ import {
   Download,
   Hammer,
   Loader2,
+  Package,
   Paperclip,
   Pencil,
   Plus,
   Search,
   Settings,
   ShieldCheck,
+  Store,
   Trash2,
+  TrendingDown,
   Wrench,
 } from 'lucide-react';
 import { AppShell, PageHeader } from '@/components/layout/AppShell';
@@ -45,6 +48,7 @@ import type {
   AppSettings,
   Attachment,
   ServiceLogWithDetails,
+  ShopProfile,
   Vehicle,
 } from '@/types/domain';
 
@@ -79,6 +83,11 @@ function dateTileParts(isoDate: string): { month: string; day: string } {
   return { month: monthLabel, day: String(day) };
 }
 
+function formatQuantity(value: number): string {
+  const safe = Number.isFinite(value) ? value : 0;
+  return safe.toLocaleString('en-US', { maximumFractionDigits: 3 });
+}
+
 function slugify(value: string): string {
   const slug = value
     .toLowerCase()
@@ -94,6 +103,7 @@ function slugify(value: string): string {
 interface ServiceVisitCardProps {
   details: ServiceLogWithDetails;
   vehicle: Vehicle | null;
+  linkedShop: ShopProfile | null;
   settings: AppSettings;
   today: string;
   onEdit: (details: ServiceLogWithDetails) => void;
@@ -104,6 +114,7 @@ interface ServiceVisitCardProps {
 function ServiceVisitCard({
   details,
   vehicle,
+  linkedShop,
   settings,
   today,
   onEdit,
@@ -175,6 +186,22 @@ function ServiceVisitCard({
               <Badge tone={log.isDiy ? 'emerald' : 'sky'} icon={log.isDiy ? Hammer : Wrench}>
                 {log.isDiy ? 'DIY' : 'Shop'}
               </Badge>
+              {!log.isDiy && log.shopId && linkedShop ? (
+                <Link
+                  href={`/shops?shopId=${encodeURIComponent(log.shopId)}`}
+                  className="cc-chip border-sky-200 bg-sky-50 text-sky-800 transition hover:border-sky-300 hover:bg-sky-100"
+                >
+                  <Store className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  {linkedShop.name}
+                </Link>
+              ) : null}
+              {log.isDiy &&
+              log.estimatedShopCost != null &&
+              log.estimatedShopCost > log.totalCost ? (
+                <Badge tone="emerald" icon={TrendingDown} className="tabular-nums">
+                  DIY Savings: {formatCurrency(log.estimatedShopCost - log.totalCost, settings)}
+                </Badge>
+              ) : null}
               {warranty ? (
                 <Badge tone={warranty.tone} icon={ShieldCheck}>
                   {warranty.label}
@@ -193,7 +220,7 @@ function ServiceVisitCard({
               <span className="tabular-nums">{formatDateLabel(log.date)}</span>
               <span aria-hidden="true">·</span>
               <span className="tabular-nums">{formatDistance(log.odometer, unit)}</span>
-              {!log.isDiy && log.shopName ? (
+              {!log.isDiy && log.shopName && !(log.shopId && linkedShop) ? (
                 <>
                   <span aria-hidden="true">·</span>
                   <span>{log.shopName}</span>
@@ -252,6 +279,29 @@ function ServiceVisitCard({
             No line items recorded for this visit.
           </p>
         )}
+
+        {log.partsUsed && log.partsUsed.length > 0 ? (
+          <div className="rounded-xl border border-emerald-100 bg-emerald-50/50 px-3 py-2.5">
+            <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-emerald-800 uppercase">
+              <Package className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              Parts used from shelf
+            </p>
+            <dl className="mt-1.5 space-y-1">
+              {log.partsUsed.map((usage) => (
+                <div
+                  key={usage.partId}
+                  className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-xs"
+                >
+                  <dt className="font-medium text-slate-800">{usage.partName}</dt>
+                  <dd className="text-slate-600 tabular-nums">
+                    {formatQuantity(usage.quantityUsed)} {usage.unit} ·{' '}
+                    {formatCurrency(usage.totalCost, settings)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        ) : null}
 
         {log.notes?.trim() ? (
           <p className="rounded-xl bg-slate-50 px-3 py-2.5 text-sm leading-6 whitespace-pre-line text-slate-600">
@@ -385,8 +435,17 @@ function ServiceSkeleton() {
 // ---------------------------------------------------------------------------
 
 function ServiceContent() {
-  const { vehicles, archivedVehicles, maintenanceItems, settings, isLoading, error, refresh } =
-    useCarCareData();
+  const {
+    vehicles,
+    archivedVehicles,
+    maintenanceItems,
+    settings,
+    partsInventory,
+    shops,
+    isLoading,
+    error,
+    refresh,
+  } = useCarCareData();
   const searchParams = useSearchParams();
   const router = useRouter();
   const today = useMemo(() => todayIsoDate(), []);
@@ -468,6 +527,12 @@ function ServiceContent() {
     for (const vehicle of allVehicles) map[vehicle.id] = vehicle;
     return map;
   }, [allVehicles]);
+
+  const shopsById = useMemo(() => {
+    const map: Record<string, ShopProfile> = {};
+    for (const shop of shops) map[shop.id] = shop;
+    return map;
+  }, [shops]);
 
   const urlVehicleId = searchParams.get('vehicleId');
   const defaultVehicleId =
@@ -720,6 +785,9 @@ function ServiceContent() {
                   <ServiceVisitCard
                     details={details}
                     vehicle={vehiclesById[details.log.vehicleId] ?? null}
+                    linkedShop={
+                      details.log.shopId ? (shopsById[details.log.shopId] ?? null) : null
+                    }
                     settings={settings}
                     today={today}
                     onEdit={openEdit}
@@ -741,6 +809,8 @@ function ServiceContent() {
           vehicles={vehicles}
           maintenanceItems={maintenanceItems}
           settings={settings}
+          shops={shops}
+          partsInventory={partsInventory}
           defaultVehicleId={selectedVehicle?.id}
           defaultMaintenanceItemId={maintenanceItemParam ?? undefined}
           onSaved={handleSaved}
@@ -756,6 +826,8 @@ function ServiceContent() {
           vehicles={vehicles}
           maintenanceItems={maintenanceItems}
           settings={settings}
+          shops={shops}
+          partsInventory={partsInventory}
           existing={editingVisit}
           existingAttachments={editingVisit.attachments}
           onSaved={handleSaved}
