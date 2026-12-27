@@ -32,7 +32,7 @@ import {
 import { todayIsoDate } from '@/lib/domain/formatters';
 import { buildUpcomingEvents, generateIcsCalendar } from '@/lib/domain/ics-generator';
 import { getRepositories } from '@/lib/repositories';
-import type { CarCareBackupV1, Vehicle } from '@/types/domain';
+import type { CarCareBackup, Vehicle } from '@/types/domain';
 
 interface BackupExportCardProps {
   /** Optional hook so the Settings page can reset its own transient feedback after a restore. */
@@ -89,7 +89,7 @@ function vehiclesToMap(vehicles: Vehicle[]): Record<string, Vehicle> {
 // ---------------------------------------------------------------------------
 
 interface RestoreConfirmDialogProps {
-  backup: CarCareBackupV1;
+  backup: CarCareBackup;
   importing: boolean;
   error: string | null;
   onCancel: () => void;
@@ -140,6 +140,13 @@ function RestoreConfirmDialog({
     { label: 'Renewals', value: backup.data.renewals.length },
     { label: 'Attachments', value: backup.data.attachments.length },
   ];
+  if (backup.schemaVersion === 2) {
+    counts.push(
+      { label: 'Parts', value: backup.data.partsInventory.length },
+      { label: 'Shops', value: backup.data.shops.length },
+      { label: 'Mods', value: backup.data.vehicleMods.length },
+    );
+  }
   const totalAttachmentsBytes = backup.data.attachments.reduce(
     (sum, attachment) => sum + (Number.isFinite(attachment.size) ? attachment.size : 0),
     0,
@@ -208,6 +215,11 @@ function RestoreConfirmDialog({
                 ? `${Math.round((totalAttachmentsBytes / (1024 * 1024)) * 10) / 10} MB of attachments`
                 : 'no attachment data'}
             </p>
+            {backup.schemaVersion === 1 ? (
+              <p className="mt-1.5 text-[11px] leading-4 text-slate-500">
+                Phase 1 backup (Schema v1) — imports cleanly with empty Parts, Shops, and Mods.
+              </p>
+            ) : null}
           </div>
 
           {error ? (
@@ -269,7 +281,7 @@ export function BackupExportCard({ onRestored }: BackupExportCardProps) {
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<BackupFeedback | null>(null);
   const [restoreError, setRestoreError] = useState<string | null>(null);
-  const [pendingRestore, setPendingRestore] = useState<CarCareBackupV1 | null>(null);
+  const [pendingRestore, setPendingRestore] = useState<CarCareBackup | null>(null);
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);

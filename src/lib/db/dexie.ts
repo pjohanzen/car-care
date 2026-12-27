@@ -4,10 +4,13 @@ import type {
   Attachment,
   FuelLog,
   MaintenanceItem,
+  PartInventoryItem,
   Renewal,
   ServiceLog,
   ServiceLogItem,
+  ShopProfile,
   Vehicle,
+  VehicleMod,
   VehicleSpec,
 } from '@/types/domain';
 
@@ -19,7 +22,7 @@ import type {
  */
 
 export const CAR_CARE_DB_NAME = 'car-care';
-export const CAR_CARE_DB_VERSION = 1;
+export const CAR_CARE_DB_VERSION = 2;
 
 /**
  * Internal storage shape for attachments.
@@ -55,10 +58,15 @@ export class CarCareDatabase extends Dexie {
   renewals!: Table<Renewal, string>;
   attachments!: Table<Attachment, string>;
   appSettings!: Table<AppSettings, string>;
+  partsInventory!: Table<PartInventoryItem, string>;
+  shops!: Table<ShopProfile, string>;
+  vehicleMods!: Table<VehicleMod, string>;
 
   constructor(name: string = CAR_CARE_DB_NAME) {
     super(name);
-    this.version(CAR_CARE_DB_VERSION).stores({
+    // Phase 1 schema — kept byte-for-byte so existing installations upgrade
+    // cleanly without losing data.
+    this.version(1).stores({
       vehicles: 'id, type, isArchived, updatedAt',
       vehicleSpecs: 'id, &vehicleId, updatedAt',
       maintenanceItems: 'id, vehicleId, category, isActive, [vehicleId+isActive]',
@@ -68,6 +76,23 @@ export class CarCareDatabase extends Dexie {
       renewals: 'id, vehicleId, type, expiryDate, [vehicleId+expiryDate]',
       attachments: 'id, entityId, vehicleId, [entityType+entityId]',
       appSettings: 'id',
+    });
+
+    // Phase 2A schema — additive: indexes shopId on service logs and adds the
+    // parts inventory, shops, and vehicle mods tables.
+    this.version(2).stores({
+      vehicles: 'id, type, isArchived, updatedAt',
+      vehicleSpecs: 'id, &vehicleId, updatedAt',
+      maintenanceItems: 'id, vehicleId, category, isActive, [vehicleId+isActive]',
+      serviceLogs: 'id, vehicleId, date, odometer, shopId, [vehicleId+date]',
+      serviceLogItems: 'id, serviceLogId, vehicleId, maintenanceItemId',
+      fuelLogs: 'id, vehicleId, date, odometer, [vehicleId+odometer]',
+      renewals: 'id, vehicleId, type, expiryDate, [vehicleId+expiryDate]',
+      attachments: 'id, entityId, vehicleId, [entityType+entityId]',
+      appSettings: 'id',
+      partsInventory: 'id, vehicleId, category, name, updatedAt',
+      shops: 'id, name, isFavorite, updatedAt',
+      vehicleMods: 'id, vehicleId, category, status, date, shopId, [vehicleId+status]',
     });
 
     // Transparently hydrate attachment blobs on every read path (repositories

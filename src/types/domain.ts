@@ -85,6 +85,8 @@ export interface MaintenanceItem {
   lastDoneOdometer?: number | null;
   warningDistance?: number | null;
   warningDays?: number | null;
+  /** Optional user-entered cost estimate used by the cost forecast engine. */
+  estimatedCost?: number | null;
   isActive: boolean;
   notes?: string;
   createdAt: string;
@@ -112,10 +114,15 @@ export interface ServiceLog {
   odometer: number;
   title: string;
   isDiy: boolean;
+  shopId?: string | null;
   shopName?: string;
   totalPartsCost: number;
   totalLaborCost: number;
   totalCost: number;
+  /** DIY-only estimate of what a shop would have charged for the same job. */
+  estimatedShopCost?: number | null;
+  /** Snapshot of inventory parts consumed by this visit (with costs at time of use). */
+  partsUsed?: ServiceLogPartUsage[];
   warrantyExpiryDate?: string | null;
   notes?: string;
   createdAt: string;
@@ -136,7 +143,7 @@ export interface ServiceLogItem {
   notes?: string;
 }
 
-export type AttachmentEntityType = 'service_log' | 'renewal';
+export type AttachmentEntityType = 'service_log' | 'renewal' | 'vehicle_mod';
 
 export interface Attachment {
   id: string;
@@ -240,7 +247,10 @@ export interface BundledServiceVisitInput {
   odometer: number;
   title: string;
   isDiy: boolean;
+  shopId?: string | null;
   shopName?: string;
+  estimatedShopCost?: number | null;
+  partsUsed?: Array<{ partId: string; quantityUsed: number }>;
   warrantyExpiryDate?: string | null;
   notes?: string;
   items: Array<{
@@ -282,3 +292,107 @@ export interface CarCareBackupV1 {
     attachments: SerializedAttachment[];
   };
 }
+
+// ---------------------------------------------------------------------------
+// Phase 2A entities: parts inventory, shops, and vehicle modifications
+// ---------------------------------------------------------------------------
+
+export type PartCategory =
+  | 'oil_fluid'
+  | 'filter'
+  | 'brakes'
+  | 'tires'
+  | 'electrical'
+  | 'wipers'
+  | 'belts_hoses'
+  | 'spark_plugs'
+  | 'consumable'
+  | 'other';
+
+export type PartUnit = 'pcs' | 'L' | 'qt' | 'set' | 'bottle' | 'box' | 'pair';
+
+export interface PartInventoryItem {
+  id: string;
+  /** `null`/omitted means the part is shared across the whole garage. */
+  vehicleId?: string | null;
+  name: string;
+  partNumber?: string;
+  brand?: string;
+  category: PartCategory;
+  quantity: number;
+  unit: PartUnit;
+  minQuantity: number;
+  unitCost: number;
+  storageLocation?: string;
+  /** Optional Quick Specs field name this part corresponds to (e.g. `oilFilterPart`). */
+  quickSpecField?: string | null;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Immutable snapshot of a consumed inventory part recorded on a service log. */
+export interface ServiceLogPartUsage {
+  partId: string;
+  partName: string;
+  quantityUsed: number;
+  unit: PartUnit;
+  unitCost: number;
+  totalCost: number;
+}
+
+export interface ShopProfile {
+  id: string;
+  name: string;
+  address?: string;
+  phone?: string;
+  specialty?: string;
+  notes?: string;
+  isFavorite: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ModCategory =
+  | 'performance'
+  | 'suspension'
+  | 'exterior'
+  | 'interior'
+  | 'audio_electronics'
+  | 'lighting'
+  | 'wheels_tires'
+  | 'protection'
+  | 'utility'
+  | 'other';
+
+export type ModStatus = 'installed' | 'planned' | 'removed';
+
+export interface VehicleMod {
+  id: string;
+  vehicleId: string;
+  name: string;
+  category: ModCategory;
+  date: string;
+  odometer?: number | null;
+  cost: number;
+  isDiy: boolean;
+  shopId?: string | null;
+  shopName?: string;
+  status: ModStatus;
+  warrantyUntil?: string | null;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CarCareBackupV2 {
+  schemaVersion: 2;
+  exportedAt: string;
+  data: CarCareBackupV1['data'] & {
+    partsInventory: PartInventoryItem[];
+    shops: ShopProfile[];
+    vehicleMods: VehicleMod[];
+  };
+}
+
+export type CarCareBackup = CarCareBackupV1 | CarCareBackupV2;

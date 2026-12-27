@@ -7,6 +7,7 @@ import type {
   ServiceLogItemType,
   ServiceLogWithDetails,
   Vehicle,
+  VehicleMod,
 } from '@/types/domain';
 
 const NOW = '2026-07-15T08:00:00.000Z';
@@ -870,5 +871,148 @@ describe('computeCostAnalytics', () => {
       expect(clamped.monthlyTrend[0]?.monthKey).toBe('2026-02');
       expect(clamped.monthlyTrend[0]?.total).toBe(1_000);
     }
+  });
+});
+
+function makeMod(overrides: Partial<VehicleMod> & Pick<VehicleMod, 'id'>): VehicleMod {
+  return {
+    vehicleId: 'v1',
+    name: `Mod ${overrides.id}`,
+    category: 'exterior',
+    date: '2026-07-10',
+    odometer: 0,
+    cost: 1_000,
+    isDiy: false,
+    status: 'installed',
+    createdAt: NOW,
+    updatedAt: NOW,
+    ...overrides,
+  };
+}
+
+describe('computeCostAnalytics — vehicle mods toggle', () => {
+  const vehicle = makeVehicle({ id: 'v1', currentOdometer: 15_000 });
+
+  const baseVisit = makeVisit({
+    vehicleId: 'v1',
+    date: '2026-07-10',
+    odometer: 14_500,
+    items: [
+      { itemType: 'scheduled', name: 'Oil change', partsCost: 1_500, laborCost: 500 },
+      { itemType: 'repair', name: 'Brake pads', partsCost: 2_000, laborCost: 1_000 },
+    ],
+  });
+
+  const fuel = makeFuel({ vehicleId: 'v1', date: '2026-07-05', totalCost: 1_200, odometer: 14_800 });
+  const renewal = makeRenewal({
+    vehicleId: 'v1',
+    cost: 3_000,
+    issueDate: '2026-07-01',
+  });
+  const mods: VehicleMod[] = [
+    makeMod({ id: 'm1', vehicleId: 'v1', cost: 8_500, date: '2026-07-09', status: 'installed' }),
+    makeMod({ id: 'm2', vehicleId: 'v1', cost: 4_500, date: '2026-07-09', status: 'planned' }),
+    makeMod({ id: 'm3', vehicleId: 'v1', cost: 2_000, date: '2026-07-09', status: 'removed' }),
+  ];
+
+  const baseParams = {
+    vehicles: [vehicle],
+    serviceLogsWithDetails: [baseVisit],
+    fuelLogs: [fuel],
+    renewals: [renewal],
+    vehicleMods: mods,
+    asOfDateIso: '2026-07-15',
+  };
+
+  it('keeps Phase 1 totals, categories, and trend identical by default (includeMods false)', () => {
+    const summary = computeCostAnalytics(baseParams);
+
+    // Phase 1 total: maintenance 2,000 + repairs 3,000 + fuel 1,200 + paperwork 3,000.
+    expect(summary.monthSpend).toBe(9_200);
+    expect(summary.yearSpend).toBe(9_200);
+    expect(summary.lifetimeSpend).toBe(9_200);
+    expect(summary.modsSpend).toBe(8_500);
+    expect(summary.categories).toEqual([
+      { key: 'maintenance', label: 'Maintenance', amount: 2_000, percentage: (2_000 / 9_200) * 100 },
+      { key: 'repairs', label: 'Repairs', amount: 3_000, percentage: (3_000 / 9_200) * 100 },
+      { key: 'fuel', label: 'Fuel', amount: 1_200, percentage: (1_200 / 9_200) * 100 },
+      { key: 'paperwork', label: 'Paperwork', amount: 3_000, percentage: (3_000 / 9_200) * 100 },
+    ]);
+    const july = summary.monthlyTrend.find((point) => point.monthKey === '2026-07');
+    expect(july).toEqual({
+      monthKey: '2026-07',
+      label: "Jul '26",
+      maintenance: 2_000,
+      repairs: 3_000,
+      fuel: 1_200,
+      paperwork: 3_000,
+      total: 9_200,
+    });
+    expect(summary.vehicleCostPerDistance[0]?.totalSpend).toBe(9_200);
+    expect(summary.vehicleCostPerDistance[0]?.costPerDistance).toBeCloseTo(9_200 / 500);
+  });
+
+  it('includes only installed mods in totals, categories, trend, and cost-per-distance when enabled', () => {
+    const summary = computeCostAnalytics({ ...baseParams, includeMods: true });
+
+    expect(summary.modsSpend).toBe(8_500);
+    expect(summary.monthSpend).toBe(9_200 + 8_500);
+    expect(summary.yearSpend).toBe(9_200 + 8_500);
+    expect(summary.lifetimeSpend).toBe(9_200 + 8_500);
+
+    const categories = Object.fromEntries(
+      summary.categories.map((category) => [category.key, category.amount]),
+    );
+    expect(summary.categories).toHaveLength(5);
+    expect(summary.categories[4]).toMatchObject({ key: 'mods', label: 'Mods & Upgrades', amount: 8_500 });
+    expect(categories).toEqual({
+      maintenance: 2_000,
+      repairs: 3_000,
+      fuel: 1_200,
+      paperwork: 3_000,
+      mods: 8_500,
+    });
+
+    const july = summary.monthlyTrend.find((point) => point.monthKey === '2026-07');
+    expect(july).toMatchObject({ mods: 8_500, total: 9_200 + 8_500 });
+    // Other months carry a zeroed mods field when mods are enabled.
+    const june = summary.monthlyTrend.find((point) => point.monthKey === '2026-06');
+    expect(june).toMatchObject({ mods: 0, total: 0 });
+
+    expect(summary.vehicleCostPerDistance[0]?.totalSpend).toBe(9_200 + 8_500);
+    expect(summary.vehicleCostPerDistance[0]?.costPerDistance).toBeCloseTo((9_200 + 8_500) / 500);
+  });
+
+  it('scopes mods by vehicle and excludes archived vehicles in garage scope', () => {
+    const v2 = makeVehicle({ id: 'v2', name: 'Second car', currentOdometer: 5_000 });
+    const archived = makeVehicle({ id: 'v3', name: 'Sold car', isArchived: true, currentOdometer: 1_000 });
+    const scopedMods: VehicleMod[] = [
+      makeMod({ id: 'm1', vehicleId: 'v1', cost: 1_000 }),
+      makeMod({ id: 'm2', vehicleId: 'v2', cost: 2_000 }),
+      makeMod({ id: 'm3', vehicleId: 'v3', cost: 4_000 }),
+    ];
+    const params = {
+      vehicles: [vehicle, v2, archived],
+      serviceLogsWithDetails: [],
+      fuelLogs: [],
+      renewals: [],
+      vehicleMods: scopedMods,
+    };
+
+    const garage = computeCostAnalytics(params);
+    expect(garage.modsSpend).toBe(3_000);
+    expect(garage.lifetimeSpend).toBe(0);
+
+    const v1Only = computeCostAnalytics({ ...params, vehicleId: 'v1' });
+    expect(v1Only.modsSpend).toBe(1_000);
+    expect(v1Only.categories).toHaveLength(4);
+
+    const v1WithMods = computeCostAnalytics({ ...params, vehicleId: 'v1', includeMods: true });
+    expect(v1WithMods.lifetimeSpend).toBe(1_000);
+    expect(v1WithMods.categories.find((category) => category.key === 'mods')?.amount).toBe(1_000);
+
+    const v2WithMods = computeCostAnalytics({ ...params, vehicleId: 'v2', includeMods: true });
+    expect(v2WithMods.lifetimeSpend).toBe(2_000);
+    expect(v2WithMods.modsSpend).toBe(2_000);
   });
 });

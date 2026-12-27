@@ -2,10 +2,13 @@ import type {
   FuelLog,
   MaintenanceCategory,
   MaintenanceItem,
+  PartInventoryItem,
   Renewal,
   ServiceLog,
   ServiceLogItem,
+  ShopProfile,
   Vehicle,
+  VehicleMod,
   VehicleSpec,
 } from '@/types/domain';
 import { todayIsoDate } from '@/lib/domain/formatters';
@@ -29,6 +32,9 @@ export interface SampleGarageData {
   serviceLogItems: ServiceLogItem[];
   fuelLogs: FuelLog[];
   renewals: Renewal[];
+  partsInventory: PartInventoryItem[];
+  shops: ShopProfile[];
+  vehicleMods: VehicleMod[];
 }
 
 interface SampleMaintenanceSeed {
@@ -40,6 +46,7 @@ interface SampleMaintenanceSeed {
   intervalMonths: number | null;
   lastDoneOdometer: number | null;
   lastDoneDate: string | null;
+  estimatedCost?: number;
   notes: string;
 }
 
@@ -144,6 +151,7 @@ export function buildSampleGarage(now: Date = new Date()): SampleGarageData {
       intervalMonths: 12,
       lastDoneOdometer: 20000,
       lastDoneDate: viosCabinDate,
+      estimatedCost: 2400,
       notes: 'DUE_SOON: cabin filter renewal is due this week.',
     },
     {
@@ -155,6 +163,7 @@ export function buildSampleGarage(now: Date = new Date()): SampleGarageData {
       intervalMonths: 24,
       lastDoneOdometer: 10000,
       lastDoneDate: dateDueIn(24, 120),
+      estimatedCost: 4500,
       notes: 'Inspect pad thickness at every PMS; OEM front pads.',
     },
     {
@@ -166,6 +175,7 @@ export function buildSampleGarage(now: Date = new Date()): SampleGarageData {
       intervalMonths: 24,
       lastDoneOdometer: null,
       lastDoneDate: viosBrakeFluidDate,
+      estimatedCost: 1200,
       notes: 'OVERDUE: flush and bleed with DOT 4 brake fluid.',
     },
     {
@@ -177,6 +187,7 @@ export function buildSampleGarage(now: Date = new Date()): SampleGarageData {
       intervalMonths: 24,
       lastDoneOdometer: 5000,
       lastDoneDate: dateDueIn(24, 200),
+      estimatedCost: 2200,
       notes: 'Use pre-mixed Toyota Super Long Life Coolant.',
     },
     {
@@ -188,6 +199,7 @@ export function buildSampleGarage(now: Date = new Date()): SampleGarageData {
       intervalMonths: 24,
       lastDoneOdometer: 12000,
       lastDoneDate: viosCvtDate,
+      estimatedCost: 4800,
       notes: 'DUE_SOON: CVT fluid service due within the warning window (40,000 km / 24 months).',
     },
     {
@@ -283,6 +295,7 @@ export function buildSampleGarage(now: Date = new Date()): SampleGarageData {
       intervalMonths: 12,
       lastDoneOdometer: 1000,
       lastDoneDate: dateDueIn(12, 90),
+      estimatedCost: 350,
       notes: 'Clean or replace the air filter; replace sooner on dusty routes.',
     },
     {
@@ -294,6 +307,7 @@ export function buildSampleGarage(now: Date = new Date()): SampleGarageData {
       intervalMonths: 12,
       lastDoneOdometer: 4000,
       lastDoneDate: dateDueIn(12, 7),
+      estimatedCost: 1500,
       notes: 'DUE_SOON: inspect CVT belt, rollers, and gear oil within the warning window.',
     },
     {
@@ -305,6 +319,7 @@ export function buildSampleGarage(now: Date = new Date()): SampleGarageData {
       intervalMonths: 12,
       lastDoneOdometer: 1000,
       lastDoneDate: dateDueIn(12, 120),
+      estimatedCost: 900,
       notes: 'NGK CPR6EA-9 (gap 0.8 mm).',
     },
     {
@@ -316,6 +331,7 @@ export function buildSampleGarage(now: Date = new Date()): SampleGarageData {
       intervalMonths: 24,
       lastDoneOdometer: null,
       lastDoneDate: dateDueIn(24, -15),
+      estimatedCost: 800,
       notes: 'OVERDUE: flush hydraulic brake fluid.',
     },
     {
@@ -327,6 +343,7 @@ export function buildSampleGarage(now: Date = new Date()): SampleGarageData {
       intervalMonths: 24,
       lastDoneOdometer: 500,
       lastDoneDate: dateDueIn(24, 150),
+      estimatedCost: 3000,
       notes: 'Check tread depth, sidewalls, and tire pressure weekly.',
     },
   ];
@@ -341,10 +358,42 @@ export function buildSampleGarage(now: Date = new Date()): SampleGarageData {
   }));
 
   // -----------------------------------------------------------------------
+  // Shops
+  // -----------------------------------------------------------------------
+  const rapidAutoShopId = 'shop_sample_rapidauto';
+  const metroShopId = 'shop_sample_metro';
+
+  const shops: ShopProfile[] = [
+    {
+      id: rapidAutoShopId,
+      name: 'RapidAuto Service Center',
+      address: '123 Timog Avenue, Quezon City',
+      phone: '(02) 8123-4567',
+      specialty: 'General PMS, brakes & suspension',
+      notes: 'Favorite neighborhood shop; accepts walk-ins on weekday mornings.',
+      isFavorite: true,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: metroShopId,
+      name: 'Metro Tire & Brake Specialists',
+      address: '45 E. Rodriguez Sr. Avenue, Quezon City',
+      phone: '(02) 8987-6543',
+      specialty: 'Tires, wheel alignment & brake systems',
+      notes: 'Good for tire rotation, balancing, and alignment packages.',
+      isFavorite: false,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+  ];
+
+  // -----------------------------------------------------------------------
   // Service logs (bundled visits with line items)
   // -----------------------------------------------------------------------
   const viosPmsLogId = 'log_sample_vios_pms';
   const viosBrakeLogId = 'log_sample_vios_brakes';
+  const viosDiyFiltersLogId = 'log_sample_vios_diy_filters';
   const clickPmsLogId = 'log_sample_click_pms';
 
   const serviceLogs: ServiceLog[] = [
@@ -370,12 +419,28 @@ export function buildSampleGarage(now: Date = new Date()): SampleGarageData {
       odometer: 24500,
       title: 'Front brake pad replacement',
       isDiy: false,
-      shopName: 'Rapide Auto – Timog',
+      shopId: rapidAutoShopId,
+      shopName: 'RapidAuto Service Center',
       totalPartsCost: 3850,
       totalLaborCost: 900,
       totalCost: 4750,
       warrantyExpiryDate: addDaysIso(today, 345),
       notes: 'OEM front pads; rotors resurfaced. 12-month / 20,000 km warranty on parts and labor.',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: viosDiyFiltersLogId,
+      vehicleId: viosId,
+      date: addDaysIso(today, -12),
+      odometer: 24200,
+      title: 'DIY cabin & engine air filter replacement',
+      isDiy: true,
+      totalPartsCost: 1150,
+      totalLaborCost: 0,
+      totalCost: 1150,
+      estimatedShopCost: 2400,
+      notes: 'Replaced both filters at home with OEM parts; a shop quoted ₱2,400 for the same job.',
       createdAt: nowIso,
       updatedAt: nowIso,
     },
@@ -451,6 +516,28 @@ export function buildSampleGarage(now: Date = new Date()): SampleGarageData {
       partsCost: 420,
       laborCost: 150,
       notes: 'Honda 4T 10W-30 SJ MA, 0.8 L.',
+    },
+    {
+      id: `${viosDiyFiltersLogId}_sli_000`,
+      serviceLogId: viosDiyFiltersLogId,
+      vehicleId: viosId,
+      maintenanceItemId: null,
+      itemType: 'scheduled',
+      name: 'Cabin air filter',
+      partsCost: 650,
+      laborCost: 0,
+      notes: 'OEM cabin filter 87139-0N010.',
+    },
+    {
+      id: `${viosDiyFiltersLogId}_sli_001`,
+      serviceLogId: viosDiyFiltersLogId,
+      vehicleId: viosId,
+      maintenanceItemId: null,
+      itemType: 'scheduled',
+      name: 'Engine air filter',
+      partsCost: 500,
+      laborCost: 0,
+      notes: 'OEM air filter 17801-0M020.',
     },
   ];
 
@@ -616,6 +703,119 @@ export function buildSampleGarage(now: Date = new Date()): SampleGarageData {
     },
   ];
 
+  // -----------------------------------------------------------------------
+  // Parts inventory
+  // -----------------------------------------------------------------------
+  const partsInventory: PartInventoryItem[] = [
+    {
+      id: 'part_sample_vios_oil',
+      vehicleId: viosId,
+      name: 'Toyota 0W-20 Synthetic Oil',
+      partNumber: '08880-10705',
+      brand: 'Toyota Genuine',
+      category: 'oil_fluid',
+      quantity: 4,
+      unit: 'L',
+      minQuantity: 3,
+      unitCost: 620,
+      storageLocation: 'Garage shelf – fluids',
+      quickSpecField: 'oilViscosity',
+      notes: 'For Vios 3.9 L oil changes.',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'part_sample_vios_oil_filter',
+      vehicleId: viosId,
+      name: 'Toyota Oil Filter 90915-YZZD4',
+      partNumber: '90915-YZZD4',
+      brand: 'Toyota Genuine',
+      category: 'filter',
+      quantity: 1,
+      unit: 'pcs',
+      minQuantity: 2,
+      unitCost: 450,
+      storageLocation: 'Garage cabinet – filters',
+      quickSpecField: 'oilFilterPart',
+      notes: 'LOW STOCK — reorder before the next PMS.',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'part_sample_click_oil',
+      vehicleId: clickId,
+      name: 'Honda 10W-30 Scooter Oil',
+      partNumber: '08C35-GY0-000',
+      brand: 'Honda Genuine',
+      category: 'oil_fluid',
+      quantity: 2,
+      unit: 'bottle',
+      minQuantity: 1,
+      unitCost: 280,
+      storageLocation: 'Garage shelf – scooter supplies',
+      quickSpecField: 'oilViscosity',
+      notes: '0.8 L bottles for the Click 160.',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'part_sample_shared_brake_fluid',
+      vehicleId: null,
+      name: 'DOT 4 Brake Fluid',
+      partNumber: 'DOT4-500',
+      brand: 'Castrol',
+      category: 'oil_fluid',
+      quantity: 1,
+      unit: 'bottle',
+      minQuantity: 1,
+      unitCost: 380,
+      storageLocation: 'Garage shelf – fluids',
+      quickSpecField: null,
+      notes: 'Shared garage stock for brake flushes.',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+  ];
+
+  // -----------------------------------------------------------------------
+  // Vehicle mods (installed + planned on the Vios)
+  // -----------------------------------------------------------------------
+  const vehicleMods: VehicleMod[] = [
+    {
+      id: 'mod_sample_vios_tint',
+      vehicleId: viosId,
+      name: '3M Ceramic IR Window Tint',
+      category: 'protection',
+      date: addDaysIso(today, -18),
+      odometer: 24200,
+      cost: 8500,
+      isDiy: false,
+      shopId: null,
+      shopName: 'Roadstar Detailing – Quezon City',
+      status: 'installed',
+      warrantyUntil: addDaysIso(today, 365 * 5),
+      notes: 'Full windshield + sides; 5-year anti-fade warranty.',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'mod_sample_vios_dashcam',
+      vehicleId: viosId,
+      name: 'Front & Rear Dashcam Hardwire',
+      category: 'audio_electronics',
+      date: addDaysIso(today, 14),
+      odometer: null,
+      cost: 4500,
+      isDiy: true,
+      shopId: null,
+      status: 'planned',
+      warrantyUntil: null,
+      notes: 'DIY hardwire install with parking-mode fuse tap.',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+  ];
+
   return {
     vehicles: [vios, click],
     vehicleSpecs: [viosSpec, clickSpec],
@@ -624,5 +824,8 @@ export function buildSampleGarage(now: Date = new Date()): SampleGarageData {
     serviceLogItems,
     fuelLogs,
     renewals,
+    partsInventory,
+    shops,
+    vehicleMods,
   };
 }

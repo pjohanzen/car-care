@@ -11,6 +11,7 @@ import {
 import {
   DEFAULT_APP_SETTINGS,
   type CarCareBackupV1,
+  type CarCareBackupV2,
   type FuelLog,
   type Renewal,
   type ServiceLogWithDetails,
@@ -162,15 +163,86 @@ describe('JSON backup export / restore parsing', () => {
     }
   });
 
-  it('rejects a wrong schemaVersion with a clear message', () => {
-    const wrongVersion = { ...makeBackup(), schemaVersion: 2 };
+  it('rejects an unsupported schemaVersion with a clear message naming supported versions', () => {
+    const wrongVersion = { ...makeBackup(), schemaVersion: 99 };
     const result = parseAndValidateBackupJson(JSON.stringify(wrongVersion));
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.error).toMatch(/schemaVersion/i);
-      expect(result.error).toContain('2');
+      expect(result.error).toContain('99');
       expect(result.error).toContain('1');
+      expect(result.error).toContain('2');
     }
+  });
+
+  it('accepts and round-trips a valid V2 backup with parts, shops, and mods', () => {
+    const v2: CarCareBackupV2 = {
+      schemaVersion: 2,
+      exportedAt: NOW,
+      data: {
+        ...makeBackup().data,
+        partsInventory: [
+          {
+            id: 'part_1',
+            vehicleId: 'veh_1',
+            name: 'Toyota Oil Filter 90915-YZZD4',
+            category: 'filter',
+            quantity: 1,
+            unit: 'pcs',
+            minQuantity: 2,
+            unitCost: 450,
+            quickSpecField: 'oilFilterPart',
+            createdAt: NOW,
+            updatedAt: NOW,
+          },
+        ],
+        shops: [
+          {
+            id: 'shop_1',
+            name: 'RapidAuto Service Center',
+            isFavorite: true,
+            createdAt: NOW,
+            updatedAt: NOW,
+          },
+        ],
+        vehicleMods: [
+          {
+            id: 'mod_1',
+            vehicleId: 'veh_1',
+            name: '3M Ceramic IR Window Tint',
+            category: 'protection',
+            date: '2026-11-01',
+            cost: 8_500,
+            isDiy: false,
+            status: 'installed',
+            createdAt: NOW,
+            updatedAt: NOW,
+          },
+        ],
+      },
+    };
+    const json = exportBackupToJsonString(v2);
+    expect(json).toContain('\n  "schemaVersion": 2');
+    const result = parseAndValidateBackupJson(json);
+    expect(result).toEqual({ ok: true, backup: v2 });
+  });
+
+  it('rejects a V2 backup missing the Phase 2A sections', () => {
+    const v2 = {
+      schemaVersion: 2,
+      exportedAt: NOW,
+      data: makeBackup().data,
+    };
+    const result = parseAndValidateBackupJson(JSON.stringify(v2));
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/invalid backup file/i);
+  });
+
+  it('continues to parse legacy V1 backups', () => {
+    const json = exportBackupToJsonString(makeBackup());
+    const result = parseAndValidateBackupJson(json);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.backup.schemaVersion).toBe(1);
   });
 
   it('rejects a missing schemaVersion', () => {

@@ -7,10 +7,13 @@ import type {
   Attachment,
   FuelLog,
   MaintenanceItem,
+  PartInventoryItem,
   Renewal,
   ServiceLog,
   ServiceLogWithDetails,
+  ShopProfile,
   Vehicle,
+  VehicleMod,
   VehicleSpec,
 } from '@/types/domain';
 import { DEFAULT_APP_SETTINGS } from '@/types/domain';
@@ -43,6 +46,9 @@ interface CarCareSnapshot {
   fuelLogs: FuelLog[];
   serviceLogs: ServiceLog[];
   serviceLogsWithDetails: ServiceLogWithDetails[];
+  partsInventory: PartInventoryItem[];
+  shops: ShopProfile[];
+  vehicleMods: VehicleMod[];
 }
 
 const EMPTY_SNAPSHOT: CarCareSnapshot = {
@@ -54,6 +60,9 @@ const EMPTY_SNAPSHOT: CarCareSnapshot = {
   fuelLogs: [],
   serviceLogs: [],
   serviceLogsWithDetails: [],
+  partsInventory: [],
+  shops: [],
+  vehicleMods: [],
 };
 
 export interface CarCareData extends CarCareSnapshot {
@@ -80,17 +89,29 @@ export function useCarCareData(): CarCareData {
 
     try {
       const repos = getRepositories();
-      const [settings, allVehicles, maintenanceItems, renewals, fuelLogs, serviceLogsWithDetails] =
-        await Promise.all([
-          repos.settings.get(),
-          repos.vehicles.list({ includeArchived: true }),
-          repos.maintenance.listAll(),
-          repos.renewals.listAll(),
-          repos.fuelLogs.listAll(),
-          // Loading visits with their line items once avoids a second query for the
-          // dashboard analytics and keeps the plain `serviceLogs` list derived.
-          repos.serviceLogs.listAllWithDetails(),
-        ]);
+      const [
+        settings,
+        allVehicles,
+        maintenanceItems,
+        renewals,
+        fuelLogs,
+        serviceLogsWithDetails,
+        partsInventory,
+        shops,
+        vehicleMods,
+      ] = await Promise.all([
+        repos.settings.get(),
+        repos.vehicles.list({ includeArchived: true }),
+        repos.maintenance.listAll(),
+        repos.renewals.listAll(),
+        repos.fuelLogs.listAll(),
+        // Loading visits with their line items once avoids a second query for the
+        // dashboard analytics and keeps the plain `serviceLogs` list derived.
+        repos.serviceLogs.listAllWithDetails(),
+        repos.partsInventory.listAll(),
+        repos.shops.listAll(),
+        repos.vehicleMods.listAll(),
+      ]);
 
       if (!mountedRef.current || requestId !== requestIdRef.current) return;
 
@@ -103,6 +124,9 @@ export function useCarCareData(): CarCareData {
         fuelLogs,
         serviceLogs: serviceLogsWithDetails.map((entry) => entry.log),
         serviceLogsWithDetails,
+        partsInventory,
+        shops,
+        vehicleMods,
       });
       setError(null);
     } catch (err) {
@@ -162,6 +186,9 @@ interface VehicleDetailsSnapshot {
   attachments: Attachment[];
   fuelLogs: FuelLog[];
   renewals: Renewal[];
+  partsInventory: PartInventoryItem[];
+  shops: ShopProfile[];
+  vehicleMods: VehicleMod[];
   settings: AppSettings;
   isLoading: boolean;
   error: string | null;
@@ -177,6 +204,9 @@ const EMPTY_DETAILS: VehicleDetailsSnapshot = {
   attachments: [],
   fuelLogs: [],
   renewals: [],
+  partsInventory: [],
+  shops: [],
+  vehicleMods: [],
   settings: DEFAULT_APP_SETTINGS,
   isLoading: true,
   error: null,
@@ -191,6 +221,9 @@ export interface VehicleDetailsData {
   attachments: Attachment[];
   fuelLogs: FuelLog[];
   renewals: Renewal[];
+  partsInventory: PartInventoryItem[];
+  shops: ShopProfile[];
+  vehicleMods: VehicleMod[];
   settings: AppSettings;
   isLoading: boolean;
   error: string | null;
@@ -235,6 +268,9 @@ export function useVehicleDetails(vehicleId: string): VehicleDetailsData {
         attachments,
         fuelLogs,
         renewals,
+        partsInventory,
+        shops,
+        vehicleMods,
         settings,
       ] = await Promise.all([
         repos.vehicleSpecs.getByVehicleId(vehicleId),
@@ -243,6 +279,9 @@ export function useVehicleDetails(vehicleId: string): VehicleDetailsData {
         repos.attachments.listByVehicle(vehicleId),
         repos.fuelLogs.listByVehicle(vehicleId),
         repos.renewals.listByVehicle(vehicleId),
+        repos.partsInventory.list({ vehicleId, includeShared: true }),
+        repos.shops.listAll(),
+        repos.vehicleMods.listByVehicle(vehicleId),
         repos.settings.get(),
       ]);
 
@@ -258,6 +297,9 @@ export function useVehicleDetails(vehicleId: string): VehicleDetailsData {
         attachments,
         fuelLogs,
         renewals,
+        partsInventory,
+        shops,
+        vehicleMods,
         settings,
         isLoading: false,
         error: null,
@@ -314,6 +356,9 @@ export function useVehicleDetails(vehicleId: string): VehicleDetailsData {
     attachments: isCurrent ? details.attachments : [],
     fuelLogs: isCurrent ? details.fuelLogs : [],
     renewals: isCurrent ? details.renewals : [],
+    partsInventory: isCurrent ? details.partsInventory : [],
+    shops: isCurrent ? details.shops : [],
+    vehicleMods: isCurrent ? details.vehicleMods : [],
     settings: isCurrent ? details.settings : DEFAULT_APP_SETTINGS,
     isLoading: details.isLoading || !isCurrent,
     error: isCurrent ? details.error : null,

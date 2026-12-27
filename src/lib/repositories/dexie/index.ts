@@ -4,28 +4,37 @@ import type {
   Attachment,
   AttachmentEntityType,
   BundledServiceVisitInput,
-  CarCareBackupV1,
+  CarCareBackup,
+  CarCareBackupV2,
   FuelLog,
   MaintenanceItem,
+  PartInventoryItem,
   Renewal,
   SerializedAttachment,
   ServiceLog,
   ServiceLogItem,
+  ServiceLogPartUsage,
   ServiceLogWithDetails,
+  ShopProfile,
+  VehicleMod,
 } from '@/types/domain';
 import { DEFAULT_APP_SETTINGS } from '@/types/domain';
 import {
   appSettingsSchema,
   attachmentSchema,
   bundledServiceVisitInputSchema,
-  carCareBackupV1Schema,
+  carCareBackupSchema,
+  carCareBackupV2Schema,
   createVehicleInputSchema,
   fuelLogSchema,
   maintenanceItemSchema,
+  partInventoryItemSchema,
   renewalSchema,
   serializedAttachmentSchema,
   serviceLogItemSchema,
   serviceLogSchema,
+  shopProfileSchema,
+  vehicleModSchema,
   vehicleSchema,
   vehicleSpecSchema,
 } from '@/lib/validation/schemas';
@@ -38,17 +47,26 @@ import type {
   IDataManagementRepository,
   IFuelLogRepository,
   IMaintenanceRepository,
+  IPartInventoryRepository,
   IRenewalRepository,
   IServiceLogRepository,
   ISettingsRepository,
+  IShopRepository,
+  IVehicleModRepository,
   IVehicleRepository,
   IVehicleSpecRepository,
   MaintenanceItemCreateInput,
   MaintenanceItemUpdateInput,
+  PartInventoryCreateInput,
+  PartInventoryUpdateInput,
   RenewalCreateInput,
   RenewalUpdateInput,
   SettingsUpdateInput,
+  ShopCreateInput,
+  ShopUpdateInput,
   VehicleCreateInput,
+  VehicleModCreateInput,
+  VehicleModUpdateInput,
   VehicleSpecInput,
   VehicleUpdateInput,
 } from '@/lib/repositories/interfaces';
@@ -190,6 +208,8 @@ function createVehicleRepository(db: CarCareDatabase): IVehicleRepository {
           db.fuelLogs,
           db.renewals,
           db.attachments,
+          db.partsInventory,
+          db.vehicleMods,
         ],
         async () => {
           const logIds = (
@@ -198,6 +218,9 @@ function createVehicleRepository(db: CarCareDatabase): IVehicleRepository {
           const renewalIds = (
             await db.renewals.where('vehicleId').equals(id).toArray()
           ).map((renewal) => renewal.id);
+          const modIds = (
+            await db.vehicleMods.where('vehicleId').equals(id).toArray()
+          ).map((mod) => mod.id);
 
           await db.serviceLogItems.where('vehicleId').equals(id).delete();
           await db.serviceLogs.where('vehicleId').equals(id).delete();
@@ -205,12 +228,17 @@ function createVehicleRepository(db: CarCareDatabase): IVehicleRepository {
           await db.renewals.where('vehicleId').equals(id).delete();
           await db.maintenanceItems.where('vehicleId').equals(id).delete();
           await db.vehicleSpecs.where('vehicleId').equals(id).delete();
+          await db.partsInventory.where('vehicleId').equals(id).delete();
+          await db.vehicleMods.where('vehicleId').equals(id).delete();
 
           if (logIds.length > 0) {
             await db.attachments.where('entityId').anyOf(logIds).delete();
           }
           if (renewalIds.length > 0) {
             await db.attachments.where('entityId').anyOf(renewalIds).delete();
+          }
+          if (modIds.length > 0) {
+            await db.attachments.where('entityId').anyOf(modIds).delete();
           }
           await db.attachments.where('vehicleId').equals(id).delete();
 
@@ -439,6 +467,8 @@ function createServiceLogRepository(db: CarCareDatabase): IServiceLogRepository 
           db.serviceLogs,
           db.serviceLogItems,
           db.attachments,
+          db.partsInventory,
+          db.shops,
         ],
         async (): Promise<ServiceLogWithDetails> => {
           let existingLog: ServiceLog | undefined;
@@ -460,6 +490,109 @@ function createServiceLogRepository(db: CarCareDatabase): IServiceLogRepository 
           );
           const totalCost = roundMoney(totalPartsCost + totalLaborCost);
 
+          // --- Shop name resolution from the linked shop, if needed -------
+          let resolvedShopName = parsed.shopName;
+          if (parsed.shopId && (!resolvedShopName || resolvedShopName.trim().length === 0)) {
+            const shop = await db.shops.get(parsed.shopId);
+            if (shop) resolvedShopName = shop.name;
+          }
+
+          // --- Inventory parts: aggregate requested vs. previous usage -----
+          const requestedParts = new Map<string, number>();
+          for (const entry of parsed.partsUsed ?? []) {
+            const previous = requestedParts.get(entry.partId) ?? 0;
+            requestedParts.set(
+              entry.partId,
+              Math.round((previous + entry.quantityUsed) * 1000) / 1000,
+            );
+          }
+          const previousParts = new Map<string, number>();
+          for (const entry of existingLog?.partsUsed ?? []) {
+            const previous = previousParts.get(entry.partId) ?? 0;
+            previousParts.set(
+              entry.partId,
+              Math.round((previous + entry.quantityUsed) * 1000) / 1000,
+            );
+          }
+
+          const partCache = new Map<string, PartInventoryItem | null>();
+          const loadPart = async (partId: string): Promise<PartInventoryItem | null> => {
+            if (partCache.has(partId)) return partCache.get(partId) ?? null;
+            const part = (await db.partsInventory.get(partId)) ?? null;
+            partCache.set(partId, part);
+            return part;
+          };
+          const previousUsageByPart = new Map<string, ServiceLogPartUsage>();
+          for (const usage of existingLog?.partsUsed ?? []) {
+            previousUsageByPart.set(usage.partId, usage);
+          }
+
+          const resolvedPartsUsed: ServiceLogPartUsage[] = [];
+          for (const [partId, quantityUsed] of requestedParts) {
+            const part = await loadPart(partId);
+            if (part) {
+              resolvedPartsUsed.push({
+                partId: part.id,
+                partName: part.name,
+                quantityUsed,
+                unit: part.unit,
+                unitCost: part.unitCost,
+                totalCost: roundMoney(quantityUsed * part.unitCost),
+              });
+              continue;
+            }
+            // The part record may have been deleted after a previous visit
+            // captured it; allow edits that only reduce previously used qty.
+            const previousUsage = previousUsageByPart.get(partId);
+            const previousQty = previousParts.get(partId) ?? 0;
+            if (previousUsage && quantityUsed <= previousQty) {
+              resolvedPartsUsed.push({
+                partId,
+                partName: previousUsage.partName,
+                quantityUsed,
+                unit: previousUsage.unit,
+                unitCost: previousUsage.unitCost,
+                totalCost: roundMoney(quantityUsed * previousUsage.unitCost),
+              });
+              continue;
+            }
+            throw new Error(`Part not found: ${partId}`);
+          }
+
+          const partUpdates = new Map<string, PartInventoryItem>();
+          const affectedPartIds = new Set<string>([
+            ...requestedParts.keys(),
+            ...previousParts.keys(),
+          ]);
+          for (const partId of affectedPartIds) {
+            const requestedQty = requestedParts.get(partId) ?? 0;
+            const previousQty = previousParts.get(partId) ?? 0;
+            const delta = Math.round((requestedQty - previousQty) * 1000) / 1000;
+            if (delta === 0) continue;
+
+            const part = await loadPart(partId);
+            if (delta > 0) {
+              if (!part) throw new Error(`Part not found: ${partId}`);
+              if (part.quantity < delta) {
+                throw new Error(
+                  `Insufficient stock for "${part.name}": requested ${delta} ${part.unit}, only ${part.quantity} ${part.unit} available`,
+                );
+              }
+            }
+            if (!part) continue;
+            const nextQuantity = Math.max(
+              0,
+              Math.round((part.quantity - delta) * 1000) / 1000,
+            );
+            const updatedPart = partInventoryItemSchema.parse({
+              ...part,
+              quantity: nextQuantity,
+              updatedAt: isoAfter(part.updatedAt),
+            });
+            partCache.set(partId, updatedPart);
+            partUpdates.set(partId, updatedPart);
+          }
+
           const log = serviceLogSchema.parse(
             serializeForDb({
               id: logId,
@@ -468,10 +601,13 @@ function createServiceLogRepository(db: CarCareDatabase): IServiceLogRepository 
               odometer: parsed.odometer,
               title: parsed.title,
               isDiy: parsed.isDiy,
-              shopName: parsed.shopName,
+              shopId: parsed.shopId,
+              shopName: resolvedShopName,
               totalPartsCost,
               totalLaborCost,
               totalCost,
+              estimatedShopCost: parsed.estimatedShopCost,
+              ...(resolvedPartsUsed.length > 0 ? { partsUsed: resolvedPartsUsed } : {}),
               warrantyExpiryDate: parsed.warrantyExpiryDate,
               notes: parsed.notes,
               createdAt: existingLog?.createdAt ?? now,
@@ -507,6 +643,9 @@ function createServiceLogRepository(db: CarCareDatabase): IServiceLogRepository 
 
           await db.serviceLogs.put(log);
           await db.serviceLogItems.bulkAdd(itemsToSave);
+          for (const part of partUpdates.values()) {
+            await db.partsInventory.put(part);
+          }
 
           // --- Attachments ------------------------------------------------
           if (existingLog && parsed.removeAttachmentIds && parsed.removeAttachmentIds.length > 0) {
@@ -904,6 +1043,272 @@ function createAttachmentRepository(db: CarCareDatabase): IAttachmentRepository 
 }
 
 // ---------------------------------------------------------------------------
+// Parts inventory
+// ---------------------------------------------------------------------------
+
+function sortPartsInventory(a: PartInventoryItem, b: PartInventoryItem): number {
+  return (
+    compareStrings(a.name.toLowerCase(), b.name.toLowerCase()) ||
+    compareStrings(a.id, b.id)
+  );
+}
+
+function createPartInventoryRepository(db: CarCareDatabase): IPartInventoryRepository {
+  const getById = async (id: string): Promise<PartInventoryItem | null> =>
+    (await db.partsInventory.get(id)) ?? null;
+
+  return {
+    async list(options) {
+      const all = await db.partsInventory.toArray();
+      const vehicleId = options?.vehicleId ?? null;
+      const includeShared = options?.includeShared ?? false;
+      const lowStockOnly = options?.lowStockOnly ?? false;
+
+      return all
+        .filter((item) => {
+          if (vehicleId) {
+            const matchesVehicle = item.vehicleId === vehicleId;
+            const isShared = item.vehicleId == null;
+            if (!matchesVehicle && !(includeShared && isShared)) return false;
+          }
+          if (lowStockOnly && !(item.quantity <= item.minQuantity)) return false;
+          return true;
+        })
+        .sort(sortPartsInventory);
+    },
+
+    async listAll() {
+      const all = await db.partsInventory.toArray();
+      return all.sort(sortPartsInventory);
+    },
+
+    getById,
+
+    async create(input: PartInventoryCreateInput) {
+      const now = nowIso();
+      const item = partInventoryItemSchema.parse(
+        serializeForDb({
+          ...input,
+          id: newId('part'),
+          createdAt: now,
+          updatedAt: now,
+        }),
+      );
+      await db.partsInventory.add(item);
+      notifyDataChanged();
+      return item;
+    },
+
+    async update(id: string, input: PartInventoryUpdateInput) {
+      const existing = await db.partsInventory.get(id);
+      if (!existing) throw new Error(`Part not found: ${id}`);
+      const updated = partInventoryItemSchema.parse(
+        serializeForDb({
+          ...existing,
+          ...stripUndefined(input),
+          id: existing.id,
+          createdAt: existing.createdAt,
+          updatedAt: isoAfter(existing.updatedAt),
+        }),
+      );
+      await db.partsInventory.put(updated);
+      notifyDataChanged();
+      return updated;
+    },
+
+    async adjustQuantity(id: string, delta: number) {
+      if (typeof delta !== 'number' || !Number.isFinite(delta)) {
+        throw new Error('Quantity adjustment must be a finite number');
+      }
+      const updated = await db.transaction('rw', db.partsInventory, async () => {
+        const existing = await db.partsInventory.get(id);
+        if (!existing) throw new Error(`Part not found: ${id}`);
+        if (existing.quantity + delta < 0) {
+          throw new Error(
+            `Insufficient stock for "${existing.name}": adjustment of ${delta} would result in negative quantity`,
+          );
+        }
+        const next = partInventoryItemSchema.parse({
+          ...existing,
+          quantity: Math.max(0, Math.round((existing.quantity + delta) * 1000) / 1000),
+          updatedAt: isoAfter(existing.updatedAt),
+        });
+        await db.partsInventory.put(next);
+        return next;
+      });
+      notifyDataChanged();
+      return updated;
+    },
+
+    async delete(id: string) {
+      await db.partsInventory.delete(id);
+      notifyDataChanged();
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Shops
+// ---------------------------------------------------------------------------
+
+function sortShops(a: ShopProfile, b: ShopProfile): number {
+  return (
+    compareStrings(a.name.toLowerCase(), b.name.toLowerCase()) ||
+    compareStrings(a.id, b.id)
+  );
+}
+
+function createShopRepository(db: CarCareDatabase): IShopRepository {
+  return {
+    async listAll() {
+      const shops = await db.shops.toArray();
+      return shops.sort(sortShops);
+    },
+
+    async getById(id: string) {
+      return (await db.shops.get(id)) ?? null;
+    },
+
+    async create(input: ShopCreateInput) {
+      const now = nowIso();
+      const shop = shopProfileSchema.parse(
+        serializeForDb({
+          ...input,
+          id: newId('shop'),
+          createdAt: now,
+          updatedAt: now,
+        }),
+      );
+      await db.shops.add(shop);
+      notifyDataChanged();
+      return shop;
+    },
+
+    async update(id: string, input: ShopUpdateInput) {
+      const existing = await db.shops.get(id);
+      if (!existing) throw new Error(`Shop not found: ${id}`);
+      const updated = shopProfileSchema.parse(
+        serializeForDb({
+          ...existing,
+          ...stripUndefined(input),
+          id: existing.id,
+          createdAt: existing.createdAt,
+          updatedAt: isoAfter(existing.updatedAt),
+        }),
+      );
+      await db.shops.put(updated);
+      notifyDataChanged();
+      return updated;
+    },
+
+    async delete(id: string) {
+      await db.transaction(
+        'rw',
+        [db.shops, db.serviceLogs, db.vehicleMods],
+        async () => {
+          const linkedLogs = await db.serviceLogs.where('shopId').equals(id).toArray();
+          for (const log of linkedLogs) {
+            const updatedLog = serviceLogSchema.parse({
+              ...log,
+              shopId: null,
+              updatedAt: isoAfter(log.updatedAt),
+            });
+            await db.serviceLogs.put(updatedLog);
+          }
+
+          const linkedMods = await db.vehicleMods.where('shopId').equals(id).toArray();
+          for (const mod of linkedMods) {
+            const updatedMod = vehicleModSchema.parse({
+              ...mod,
+              shopId: null,
+              updatedAt: isoAfter(mod.updatedAt),
+            });
+            await db.vehicleMods.put(updatedMod);
+          }
+
+          await db.shops.delete(id);
+        },
+      );
+      notifyDataChanged();
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Vehicle mods
+// ---------------------------------------------------------------------------
+
+function sortVehicleMods(a: VehicleMod, b: VehicleMod): number {
+  return (
+    compareStrings(b.date, a.date) ||
+    compareStrings(b.createdAt, a.createdAt) ||
+    compareStrings(b.id, a.id)
+  );
+}
+
+function createVehicleModRepository(db: CarCareDatabase): IVehicleModRepository {
+  return {
+    async listByVehicle(vehicleId: string) {
+      const mods = await db.vehicleMods.where('vehicleId').equals(vehicleId).toArray();
+      return mods.sort(sortVehicleMods);
+    },
+
+    async listAll() {
+      const mods = await db.vehicleMods.toArray();
+      return mods.sort(sortVehicleMods);
+    },
+
+    async getById(id: string) {
+      return (await db.vehicleMods.get(id)) ?? null;
+    },
+
+    async create(input: VehicleModCreateInput) {
+      const now = nowIso();
+      const mod = vehicleModSchema.parse(
+        serializeForDb({
+          ...input,
+          id: newId('mod'),
+          createdAt: now,
+          updatedAt: now,
+        }),
+      );
+      await db.vehicleMods.add(mod);
+      notifyDataChanged();
+      return mod;
+    },
+
+    async update(id: string, input: VehicleModUpdateInput) {
+      const existing = await db.vehicleMods.get(id);
+      if (!existing) throw new Error(`Vehicle mod not found: ${id}`);
+      const updated = vehicleModSchema.parse(
+        serializeForDb({
+          ...existing,
+          ...stripUndefined(input),
+          id: existing.id,
+          vehicleId: existing.vehicleId,
+          createdAt: existing.createdAt,
+          updatedAt: isoAfter(existing.updatedAt),
+        }),
+      );
+      await db.vehicleMods.put(updated);
+      notifyDataChanged();
+      return updated;
+    },
+
+    async delete(id: string) {
+      await db.transaction('rw', [db.vehicleMods, db.attachments], async () => {
+        await db.attachments
+          .where('[entityType+entityId]')
+          .equals(['vehicle_mod', id])
+          .delete();
+        await db.vehicleMods.delete(id);
+      });
+      notifyDataChanged();
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Settings
 // ---------------------------------------------------------------------------
 
@@ -956,6 +1361,9 @@ function createDataManagementRepository(db: CarCareDatabase): IDataManagementRep
     db.fuelLogs,
     db.renewals,
     db.attachments,
+    db.partsInventory,
+    db.shops,
+    db.vehicleMods,
   ];
 
   return {
@@ -971,6 +1379,9 @@ function createDataManagementRepository(db: CarCareDatabase): IDataManagementRep
           fuelLogs,
           renewals,
           attachmentRows,
+          partsInventory,
+          shops,
+          vehicleMods,
         ] = await Promise.all([
           db.appSettings.get('default'),
           db.vehicles.toArray(),
@@ -981,6 +1392,9 @@ function createDataManagementRepository(db: CarCareDatabase): IDataManagementRep
           db.fuelLogs.toArray(),
           db.renewals.toArray(),
           db.attachments.toArray(),
+          db.partsInventory.toArray(),
+          db.shops.toArray(),
+          db.vehicleMods.toArray(),
         ]);
 
         return {
@@ -993,6 +1407,9 @@ function createDataManagementRepository(db: CarCareDatabase): IDataManagementRep
           fuelLogs,
           renewals,
           attachmentRows,
+          partsInventory,
+          shops,
+          vehicleMods,
         };
       });
 
@@ -1000,8 +1417,8 @@ function createDataManagementRepository(db: CarCareDatabase): IDataManagementRep
         snapshot.attachmentRows.map((attachment) => serializeAttachment(attachment)),
       );
 
-      const payload: CarCareBackupV1 = {
-        schemaVersion: 1,
+      const payload: CarCareBackupV2 = {
+        schemaVersion: 2,
         exportedAt: nowIso(),
         data: {
           appSettings: snapshot.appSettings,
@@ -1013,16 +1430,20 @@ function createDataManagementRepository(db: CarCareDatabase): IDataManagementRep
           fuelLogs: snapshot.fuelLogs,
           renewals: snapshot.renewals,
           attachments,
+          partsInventory: snapshot.partsInventory,
+          shops: snapshot.shops,
+          vehicleMods: snapshot.vehicleMods,
         },
       };
 
-      return carCareBackupV1Schema.parse(payload) as CarCareBackupV1;
+      return carCareBackupV2Schema.parse(payload) as CarCareBackupV2;
     },
 
-    async importBackup(backup: CarCareBackupV1) {
+    async importBackup(backup: CarCareBackup) {
       // Validate everything, including base64 payloads and Blob hydration,
-      // before clearing anything in IndexedDB.
-      const parsed = carCareBackupV1Schema.parse(backup) as CarCareBackupV1;
+      // before clearing anything in IndexedDB. Accepts both v1 (Phase 1) and
+      // v2 (Phase 2A) backups.
+      const parsed = carCareBackupSchema.parse(backup);
       const hydratedAttachments = parsed.data.attachments.map((attachment) =>
         deserializeSerializedAttachment(attachment),
       );
@@ -1060,6 +1481,17 @@ function createDataManagementRepository(db: CarCareDatabase): IDataManagementRep
         if (storedAttachments.length > 0) {
           await db.attachments.bulkPut(storedAttachments);
         }
+        if (parsed.schemaVersion === 2) {
+          if (parsed.data.partsInventory.length > 0) {
+            await db.partsInventory.bulkPut(parsed.data.partsInventory);
+          }
+          if (parsed.data.shops.length > 0) {
+            await db.shops.bulkPut(parsed.data.shops);
+          }
+          if (parsed.data.vehicleMods.length > 0) {
+            await db.vehicleMods.bulkPut(parsed.data.vehicleMods);
+          }
+        }
       });
 
       notifyDataChanged();
@@ -1086,6 +1518,9 @@ function createDataManagementRepository(db: CarCareDatabase): IDataManagementRep
           db.serviceLogItems,
           db.fuelLogs,
           db.renewals,
+          db.partsInventory,
+          db.shops,
+          db.vehicleMods,
         ],
         async (): Promise<boolean> => {
           const vehicleCount = await db.vehicles.count();
@@ -1099,6 +1534,9 @@ function createDataManagementRepository(db: CarCareDatabase): IDataManagementRep
           await db.serviceLogItems.bulkPut(sample.serviceLogItems);
           await db.fuelLogs.bulkPut(sample.fuelLogs);
           await db.renewals.bulkPut(sample.renewals);
+          await db.partsInventory.bulkPut(sample.partsInventory);
+          await db.shops.bulkPut(sample.shops);
+          await db.vehicleMods.bulkPut(sample.vehicleMods);
           return true;
         },
       );
@@ -1128,6 +1566,9 @@ export function createDexieRepositories(
     renewals: createRenewalRepository(db),
     attachments: createAttachmentRepository(db),
     settings: createSettingsRepository(db),
+    partsInventory: createPartInventoryRepository(db),
+    shops: createShopRepository(db),
+    vehicleMods: createVehicleModRepository(db),
     dataManagement: createDataManagementRepository(db),
   };
 }

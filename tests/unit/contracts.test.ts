@@ -2,20 +2,27 @@ import { describe, expect, it } from 'vitest';
 import {
   appSettingsSchema,
   bundledServiceVisitInputSchema,
+  carCareBackupSchema,
   carCareBackupV1Schema,
+  carCareBackupV2Schema,
   createVehicleInputSchema,
   fuelLogSchema,
   maintenanceItemSchema,
+  partInventoryItemSchema,
   renewalSchema,
   serializedAttachmentSchema,
   serviceLogItemSchema,
+  serviceLogPartUsageSchema,
   serviceLogSchema,
+  shopProfileSchema,
+  vehicleModSchema,
   vehicleSchema,
   vehicleSpecSchema,
 } from '@/lib/validation/schemas';
 import {
   DEFAULT_APP_SETTINGS,
   type CarCareBackupV1,
+  type CarCareBackupV2,
   type MaintenanceItem,
   type Vehicle,
 } from '@/types/domain';
@@ -478,5 +485,210 @@ describe('backup schema', () => {
     const missingRenewals: Record<string, unknown> = { ...validBackup.data };
     delete missingRenewals.renewals;
     expect(carCareBackupV1Schema.safeParse({ ...validBackup, data: missingRenewals }).success).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Phase 2A contracts
+// ---------------------------------------------------------------------------
+
+const validPart = {
+  id: 'part_1',
+  vehicleId: 'veh_1',
+  name: 'Toyota Oil Filter 90915-YZZD4',
+  partNumber: '90915-YZZD4',
+  brand: 'Toyota Genuine',
+  category: 'filter' as const,
+  quantity: 2,
+  unit: 'pcs' as const,
+  minQuantity: 1,
+  unitCost: 450,
+  storageLocation: 'Garage cabinet',
+  quickSpecField: 'oilFilterPart',
+  notes: 'For 5,000 km PMS',
+  createdAt: NOW,
+  updatedAt: NOW,
+};
+
+const validPartUsage = {
+  partId: 'part_1',
+  partName: 'Toyota Oil Filter 90915-YZZD4',
+  quantityUsed: 1,
+  unit: 'pcs' as const,
+  unitCost: 450,
+  totalCost: 450,
+};
+
+const validShop = {
+  id: 'shop_1',
+  name: 'RapidAuto Service Center',
+  address: '123 Timog Avenue',
+  phone: '(02) 8123-4567',
+  specialty: 'PMS & brakes',
+  notes: 'Friendly staff',
+  isFavorite: true,
+  createdAt: NOW,
+  updatedAt: NOW,
+};
+
+const validMod = {
+  id: 'mod_1',
+  vehicleId: 'veh_1',
+  name: '3M Ceramic IR Window Tint',
+  category: 'protection' as const,
+  date: '2026-11-01',
+  odometer: 23_000,
+  cost: 8_500,
+  isDiy: false,
+  shopId: 'shop_1',
+  shopName: 'RapidAuto Service Center',
+  status: 'installed' as const,
+  warrantyUntil: '2031-11-01',
+  notes: 'Full windshield + sides',
+  createdAt: NOW,
+  updatedAt: NOW,
+};
+
+const validBackupV2: CarCareBackupV2 = {
+  schemaVersion: 2,
+  exportedAt: NOW,
+  data: {
+    ...validBackup.data,
+    partsInventory: [validPart],
+    shops: [validShop],
+    vehicleMods: [validMod],
+  },
+};
+
+describe('Phase 2A entity schemas', () => {
+  it('accepts valid parts, usages, shops, and vehicle mods', () => {
+    expect(partInventoryItemSchema.parse(validPart)).toEqual(validPart);
+    expect(serviceLogPartUsageSchema.parse(validPartUsage)).toEqual(validPartUsage);
+    expect(shopProfileSchema.parse(validShop)).toEqual(validShop);
+    expect(vehicleModSchema.parse(validMod)).toEqual(validMod);
+  });
+
+  it('allows garage-shared parts (vehicleId null) and unknown quickSpecField', () => {
+    const shared = { ...validPart, vehicleId: null, quickSpecField: null };
+    expect(partInventoryItemSchema.safeParse(shared).success).toBe(true);
+    const missingVehicle = { ...validPart, vehicleId: undefined };
+    expect(partInventoryItemSchema.safeParse(missingVehicle).success).toBe(true);
+  });
+
+  it('rejects negative quantities, minimums, and costs', () => {
+    expect(partInventoryItemSchema.safeParse({ ...validPart, quantity: -1 }).success).toBe(false);
+    expect(partInventoryItemSchema.safeParse({ ...validPart, minQuantity: -0.5 }).success).toBe(false);
+    expect(partInventoryItemSchema.safeParse({ ...validPart, unitCost: -1 }).success).toBe(false);
+    expect(partInventoryItemSchema.safeParse({ ...validPart, category: 'toys' }).success).toBe(false);
+    expect(partInventoryItemSchema.safeParse({ ...validPart, unit: 'kg' }).success).toBe(false);
+    expect(
+      partInventoryItemSchema.safeParse({ ...validPart, quantity: 0, minQuantity: 0, unitCost: 0 }).success,
+    ).toBe(true);
+    expect(serviceLogPartUsageSchema.safeParse({ ...validPartUsage, quantityUsed: 0 }).success).toBe(false);
+    expect(serviceLogPartUsageSchema.safeParse({ ...validPartUsage, quantityUsed: -1 }).success).toBe(false);
+    expect(serviceLogPartUsageSchema.safeParse({ ...validPartUsage, unitCost: -1 }).success).toBe(false);
+    expect(serviceLogPartUsageSchema.safeParse({ ...validPartUsage, totalCost: -1 }).success).toBe(false);
+  });
+
+  it('rejects invalid shop and mod fields', () => {
+    expect(shopProfileSchema.safeParse({ ...validShop, name: '' }).success).toBe(false);
+    expect(shopProfileSchema.safeParse({ ...validShop, isFavorite: 'yes' }).success).toBe(false);
+    expect(vehicleModSchema.safeParse({ ...validMod, cost: -1 }).success).toBe(false);
+    expect(vehicleModSchema.safeParse({ ...validMod, category: 'turbo' }).success).toBe(false);
+    expect(vehicleModSchema.safeParse({ ...validMod, status: 'wishlist' }).success).toBe(false);
+    expect(vehicleModSchema.safeParse({ ...validMod, date: '2026-02-30' }).success).toBe(false);
+    expect(vehicleModSchema.safeParse({ ...validMod, odometer: -5 }).success).toBe(false);
+    expect(vehicleModSchema.safeParse({ ...validMod, warrantyUntil: '2031-13-01' }).success).toBe(false);
+    expect(
+      vehicleModSchema.safeParse({ ...validMod, odometer: null, shopId: null, warrantyUntil: null }).success,
+    ).toBe(true);
+  });
+
+  it('accepts vehicle_mod attachments and optional phase 2A fields on legacy entities', () => {
+    expect(
+      serializedAttachmentSchema.safeParse({
+        ...validSerializedAttachment,
+        entityType: 'vehicle_mod',
+        entityId: 'mod_1',
+      }).success,
+    ).toBe(true);
+    expect(maintenanceItemSchema.safeParse({ ...validMaintenanceItem, estimatedCost: 1500 }).success).toBe(true);
+    expect(maintenanceItemSchema.safeParse({ ...validMaintenanceItem, estimatedCost: null }).success).toBe(true);
+    expect(maintenanceItemSchema.safeParse({ ...validMaintenanceItem, estimatedCost: -1 }).success).toBe(false);
+    expect(
+      serviceLogSchema.safeParse({
+        ...validServiceLog,
+        shopId: 'shop_1',
+        estimatedShopCost: 2400,
+        partsUsed: [validPartUsage],
+      }).success,
+    ).toBe(true);
+    expect(
+      serviceLogSchema.safeParse({ ...validServiceLog, estimatedShopCost: -1 }).success,
+    ).toBe(false);
+    expect(
+      serviceLogSchema.safeParse({
+        ...validServiceLog,
+        partsUsed: [{ ...validPartUsage, quantityUsed: 0 }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it('accepts shopId, estimatedShopCost, and partsUsed in bundled service visits', () => {
+    const baseVisit = {
+      vehicleId: 'veh_1',
+      date: '2026-12-20',
+      odometer: 24_000,
+      title: 'PMS',
+      isDiy: false,
+      shopId: 'shop_1',
+      estimatedShopCost: 2400,
+      partsUsed: [{ partId: 'part_1', quantityUsed: 2 }],
+      items: [{ itemType: 'scheduled', name: 'Oil change', partsCost: 1500, laborCost: 500 }],
+    };
+    expect(bundledServiceVisitInputSchema.safeParse(baseVisit).success).toBe(true);
+    expect(
+      bundledServiceVisitInputSchema.safeParse({
+        ...baseVisit,
+        estimatedShopCost: -1,
+      }).success,
+    ).toBe(false);
+    expect(
+      bundledServiceVisitInputSchema.safeParse({
+        ...baseVisit,
+        partsUsed: [{ partId: 'part_1', quantityUsed: 0 }],
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe('V2 backup schema and union', () => {
+  it('accepts a valid V2 backup with parts, shops, and mods', () => {
+    const parsed = carCareBackupV2Schema.parse(validBackupV2);
+    expect(parsed.schemaVersion).toBe(2);
+    expect(parsed.data.partsInventory).toHaveLength(1);
+    expect(parsed.data.shops).toHaveLength(1);
+    expect(parsed.data.vehicleMods).toHaveLength(1);
+  });
+
+  it('rejects V2 backups with missing or malformed Phase 2A sections', () => {
+    const missingShops: Record<string, unknown> = { ...validBackupV2.data };
+    delete missingShops.shops;
+    expect(carCareBackupV2Schema.safeParse({ ...validBackupV2, data: missingShops }).success).toBe(false);
+    expect(
+      carCareBackupV2Schema.safeParse({
+        ...validBackupV2,
+        data: { ...validBackupV2.data, partsInventory: [{ ...validPart, quantity: -1 }] },
+      }).success,
+    ).toBe(false);
+    expect(carCareBackupV2Schema.safeParse({ ...validBackupV2, schemaVersion: 1 }).success).toBe(false);
+  });
+
+  it('discriminated union accepts both v1 and v2 and rejects unsupported versions', () => {
+    expect(carCareBackupSchema.safeParse(validBackup).success).toBe(true);
+    expect(carCareBackupSchema.safeParse(validBackupV2).success).toBe(true);
+    expect(carCareBackupSchema.safeParse({ ...validBackupV2, schemaVersion: 0 }).success).toBe(false);
+    expect(carCareBackupSchema.safeParse({ ...validBackupV2, schemaVersion: 3 }).success).toBe(false);
+    expect(carCareBackupSchema.safeParse({ ...validBackupV2, schemaVersion: 99 }).success).toBe(false);
   });
 });

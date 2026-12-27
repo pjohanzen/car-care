@@ -554,7 +554,7 @@ test.describe('Car Care — Phase 1 MVP acceptance', () => {
     const backupRaw = await readFile(backupPath, 'utf8');
     const backup = JSON.parse(backupRaw) as BackupFile;
 
-    expect(backup.schemaVersion).toBe(1);
+    expect(backup.schemaVersion).toBe(2);
     expect(backup.data.vehicles).toHaveLength(1);
     expect(firstItem(backup.data.vehicles, 'backup vehicle')).toMatchObject({
       name: '2022 Toyota Vios',
@@ -645,7 +645,7 @@ test.describe('Car Care — Phase 1 MVP acceptance', () => {
     const restoreDialog = page.getByRole('alertdialog', { name: 'Restore this backup?' });
     await expect(restoreDialog).toBeVisible();
     await expect(restoreDialog).toContainText('Backup preview');
-    await expect(restoreDialog).toContainText('Schema v1');
+    await expect(restoreDialog).toContainText('Schema v2');
     for (const label of [
       'Vehicles',
       'Maintenance items',

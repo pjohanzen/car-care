@@ -25,6 +25,7 @@ const CATEGORY_COLORS: Record<CostCategoryKey, string> = {
   repairs: '#d97706',
   fuel: '#059669',
   paperwork: '#6366f1',
+  mods: '#db2777',
 };
 
 const FALLBACK_COLOR = '#64748b';

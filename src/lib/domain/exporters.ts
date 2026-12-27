@@ -1,12 +1,12 @@
 import type {
-  CarCareBackupV1,
+  CarCareBackup,
   FuelEfficiencyPoint,
   FuelLog,
   Renewal,
   ServiceLogWithDetails,
   Vehicle,
 } from '@/types/domain';
-import { carCareBackupV1Schema } from '@/lib/validation/schemas';
+import { carCareBackupSchema } from '@/lib/validation/schemas';
 import { calculateFuelEfficiency } from './fuel-calculator';
 import { formatEfficiencyUnit } from './formatters';
 
@@ -23,12 +23,12 @@ import { formatEfficiencyUnit } from './formatters';
 // ---------------------------------------------------------------------------
 
 /** Serializes a validated backup payload as pretty-printed 2-space JSON. */
-export function exportBackupToJsonString(backup: CarCareBackupV1): string {
+export function exportBackupToJsonString(backup: CarCareBackup): string {
   return JSON.stringify(backup, null, 2);
 }
 
 export type ParseBackupResult =
-  | { ok: true; backup: CarCareBackupV1 }
+  | { ok: true; backup: CarCareBackup }
   | { ok: false; error: string };
 
 function formatZodIssues(issues: ReadonlyArray<{ path: ReadonlyArray<PropertyKey>; message: string }>): string {
@@ -43,8 +43,8 @@ function formatZodIssues(issues: ReadonlyArray<{ path: ReadonlyArray<PropertyKey
 }
 
 /**
- * Parses a backup JSON string and validates it strictly against the V1
- * schema. Returns a concise, human-readable error instead of throwing.
+ * Parses a backup JSON string and validates it strictly against the supported
+ * V1 and V2 schemas. Returns a concise, human-readable error instead of throwing.
  */
 export function parseAndValidateBackupJson(jsonText: string): ParseBackupResult {
   try {
@@ -62,21 +62,24 @@ export function parseAndValidateBackupJson(jsonText: string): ParseBackupResult 
 
     const record = parsed as Record<string, unknown>;
     if (!('schemaVersion' in record) || record.schemaVersion === undefined) {
-      return { ok: false, error: 'Invalid backup file: missing schemaVersion. Expected schemaVersion 1.' };
-    }
-    if (record.schemaVersion !== 1) {
       return {
         ok: false,
-        error: `Unsupported backup schemaVersion "${String(record.schemaVersion)}". Only schemaVersion 1 is supported.`,
+        error: 'Invalid backup file: missing schemaVersion. Expected schemaVersion 1 or 2.',
+      };
+    }
+    if (record.schemaVersion !== 1 && record.schemaVersion !== 2) {
+      return {
+        ok: false,
+        error: `Unsupported backup schemaVersion "${String(record.schemaVersion)}". Supported versions are 1 and 2.`,
       };
     }
 
-    const result = carCareBackupV1Schema.safeParse(parsed);
+    const result = carCareBackupSchema.safeParse(parsed);
     if (!result.success) {
       return { ok: false, error: formatZodIssues(result.error.issues) };
     }
 
-    return { ok: true, backup: result.data as CarCareBackupV1 };
+    return { ok: true, backup: result.data as CarCareBackup };
   } catch (error) {
     const detail = error instanceof Error ? error.message : 'unknown error';
     return { ok: false, error: `Could not read backup file: ${detail}` };

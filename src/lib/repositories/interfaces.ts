@@ -3,14 +3,18 @@ import type {
   Attachment,
   AttachmentEntityType,
   BundledServiceVisitInput,
-  CarCareBackupV1,
+  CarCareBackup,
+  CarCareBackupV2,
   FuelLog,
   MaintenanceItem,
+  PartInventoryItem,
   Renewal,
   SerializedAttachment,
   ServiceLog,
   ServiceLogWithDetails,
+  ShopProfile,
   Vehicle,
+  VehicleMod,
   VehicleSpec,
 } from '@/types/domain';
 
@@ -63,6 +67,25 @@ export type AttachmentCreateInput = Omit<Attachment, 'id' | 'createdAt'> & {
 };
 
 export type SettingsUpdateInput = Partial<Omit<AppSettings, 'id' | 'updatedAt'>>;
+
+export type PartInventoryCreateInput = Omit<
+  PartInventoryItem,
+  'id' | 'createdAt' | 'updatedAt'
+>;
+
+export type PartInventoryUpdateInput = Partial<
+  Omit<PartInventoryItem, 'id' | 'createdAt' | 'updatedAt'>
+>;
+
+export type ShopCreateInput = Omit<ShopProfile, 'id' | 'createdAt' | 'updatedAt'>;
+
+export type ShopUpdateInput = Partial<Omit<ShopProfile, 'id' | 'createdAt' | 'updatedAt'>>;
+
+export type VehicleModCreateInput = Omit<VehicleMod, 'id' | 'createdAt' | 'updatedAt'>;
+
+export type VehicleModUpdateInput = Partial<
+  Omit<VehicleMod, 'id' | 'vehicleId' | 'createdAt' | 'updatedAt'>
+>;
 
 export interface IVehicleRepository {
   /** Lists vehicles, newest first. Archived vehicles are excluded unless requested. */
@@ -164,10 +187,47 @@ export interface ISettingsRepository {
   reset(): Promise<AppSettings>;
 }
 
+export interface IPartInventoryRepository {
+  list(options?: {
+    vehicleId?: string | null;
+    includeShared?: boolean;
+    lowStockOnly?: boolean;
+  }): Promise<PartInventoryItem[]>;
+  listAll(): Promise<PartInventoryItem[]>;
+  getById(id: string): Promise<PartInventoryItem | null>;
+  create(input: PartInventoryCreateInput): Promise<PartInventoryItem>;
+  update(id: string, input: PartInventoryUpdateInput): Promise<PartInventoryItem>;
+  /** Atomically adjusts stock; throws if the resulting quantity would be negative. */
+  adjustQuantity(id: string, delta: number): Promise<PartInventoryItem>;
+  delete(id: string): Promise<void>;
+}
+
+export interface IShopRepository {
+  listAll(): Promise<ShopProfile[]>;
+  getById(id: string): Promise<ShopProfile | null>;
+  create(input: ShopCreateInput): Promise<ShopProfile>;
+  update(id: string, input: ShopUpdateInput): Promise<ShopProfile>;
+  /**
+   * Deletes a shop and atomically clears `shopId` on linked service logs and
+   * vehicle mods while preserving their denormalized `shopName`.
+   */
+  delete(id: string): Promise<void>;
+}
+
+export interface IVehicleModRepository {
+  listByVehicle(vehicleId: string): Promise<VehicleMod[]>;
+  listAll(): Promise<VehicleMod[]>;
+  getById(id: string): Promise<VehicleMod | null>;
+  create(input: VehicleModCreateInput): Promise<VehicleMod>;
+  update(id: string, input: VehicleModUpdateInput): Promise<VehicleMod>;
+  /** Deletes a mod and its attachments atomically. */
+  delete(id: string): Promise<void>;
+}
+
 export interface IDataManagementRepository {
-  exportBackup(): Promise<CarCareBackupV1>;
-  /** Validates and atomically replaces all stored data with the backup contents. */
-  importBackup(backup: CarCareBackupV1): Promise<void>;
+  exportBackup(): Promise<CarCareBackupV2>;
+  /** Validates and atomically replaces all stored data with the backup contents (v1 or v2). */
+  importBackup(backup: CarCareBackup): Promise<void>;
   /** Clears every table and restores DEFAULT_APP_SETTINGS. */
   clearAllData(): Promise<void>;
   /** Inserts a realistic demo vehicle with related records if the garage is empty. */
@@ -183,5 +243,8 @@ export interface ICarCareRepositories {
   renewals: IRenewalRepository;
   attachments: IAttachmentRepository;
   settings: ISettingsRepository;
+  partsInventory: IPartInventoryRepository;
+  shops: IShopRepository;
+  vehicleMods: IVehicleModRepository;
   dataManagement: IDataManagementRepository;
 }

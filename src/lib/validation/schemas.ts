@@ -71,7 +71,11 @@ export const maintenanceCategorySchema = z.enum([
 ]);
 export const reminderStatusSchema = z.enum(['OK', 'DUE_SOON', 'OVERDUE']);
 export const serviceLogItemTypeSchema = z.enum(['scheduled', 'repair']);
-export const attachmentEntityTypeSchema = z.enum(['service_log', 'renewal']);
+export const attachmentEntityTypeSchema = z.enum([
+  'service_log',
+  'renewal',
+  'vehicle_mod',
+]);
 export const renewalTypeSchema = z.enum([
   'registration',
   'insurance_ctpl',
@@ -81,6 +85,101 @@ export const renewalTypeSchema = z.enum([
   'warranty',
   'other',
 ]);
+export const partCategorySchema = z.enum([
+  'oil_fluid',
+  'filter',
+  'brakes',
+  'tires',
+  'electrical',
+  'wipers',
+  'belts_hoses',
+  'spark_plugs',
+  'consumable',
+  'other',
+]);
+export const partUnitSchema = z.enum(['pcs', 'L', 'qt', 'set', 'bottle', 'box', 'pair']);
+export const modCategorySchema = z.enum([
+  'performance',
+  'suspension',
+  'exterior',
+  'interior',
+  'audio_electronics',
+  'lighting',
+  'wheels_tires',
+  'protection',
+  'utility',
+  'other',
+]);
+export const modStatusSchema = z.enum(['installed', 'planned', 'removed']);
+
+// ---------------------------------------------------------------------------
+// Parts inventory, shops & vehicle mods
+// ---------------------------------------------------------------------------
+
+export const serviceLogPartUsageSchema = z
+  .object({
+    partId: idSchema,
+    partName: nonEmptyText('Part name', 200),
+    quantityUsed: z.number().positive('Quantity used must be greater than zero'),
+    unit: partUnitSchema,
+    unitCost: nonNegativeCost,
+    totalCost: nonNegativeCost,
+  })
+  .strict();
+
+export const partInventoryItemSchema = z
+  .object({
+    id: idSchema,
+    vehicleId: idSchema.nullable().optional(),
+    name: nonEmptyText('Part name', 200),
+    partNumber: optionalText(100),
+    brand: optionalText(100),
+    category: partCategorySchema,
+    quantity: z.number().min(0, 'Quantity cannot be negative'),
+    unit: partUnitSchema,
+    minQuantity: z.number().min(0, 'Minimum quantity cannot be negative'),
+    unitCost: nonNegativeCost,
+    storageLocation: optionalText(200),
+    quickSpecField: optionalText(100).nullable().optional(),
+    notes: optionalText(2000),
+    createdAt: isoDateTimeSchema,
+    updatedAt: isoDateTimeSchema,
+  })
+  .strict();
+
+export const shopProfileSchema = z
+  .object({
+    id: idSchema,
+    name: nonEmptyText('Shop name', 200),
+    address: optionalText(500),
+    phone: optionalText(60),
+    specialty: optionalText(200),
+    notes: optionalText(4000),
+    isFavorite: z.boolean(),
+    createdAt: isoDateTimeSchema,
+    updatedAt: isoDateTimeSchema,
+  })
+  .strict();
+
+export const vehicleModSchema = z
+  .object({
+    id: idSchema,
+    vehicleId: idSchema,
+    name: nonEmptyText('Modification name', 200),
+    category: modCategorySchema,
+    date: isoDateSchema,
+    odometer: odometerSchema.nullable().optional(),
+    cost: nonNegativeCost,
+    isDiy: z.boolean(),
+    shopId: idSchema.nullable().optional(),
+    shopName: optionalText(200),
+    status: modStatusSchema,
+    warrantyUntil: isoDateSchema.nullable().optional(),
+    notes: optionalText(4000),
+    createdAt: isoDateTimeSchema,
+    updatedAt: isoDateTimeSchema,
+  })
+  .strict();
 
 // ---------------------------------------------------------------------------
 // Vehicle & specs
@@ -185,6 +284,7 @@ export const maintenanceItemSchema = z
       .nullable()
       .optional(),
     warningDays: nonNegativeInt.nullable().optional(),
+    estimatedCost: nonNegativeCost.nullable().optional(),
     isActive: z.boolean(),
     notes: optionalText(2000),
     createdAt: isoDateTimeSchema,
@@ -204,10 +304,13 @@ export const serviceLogSchema = z
     odometer: odometerSchema,
     title: nonEmptyText('Service title', 200),
     isDiy: z.boolean(),
+    shopId: idSchema.nullable().optional(),
     shopName: optionalText(200),
     totalPartsCost: nonNegativeCost,
     totalLaborCost: nonNegativeCost,
     totalCost: nonNegativeCost,
+    estimatedShopCost: nonNegativeCost.nullable().optional(),
+    partsUsed: z.array(serviceLogPartUsageSchema).max(200).optional(),
     warrantyExpiryDate: isoDateSchema.nullable().optional(),
     notes: optionalText(4000),
     createdAt: isoDateTimeSchema,
@@ -279,6 +382,13 @@ export const bundledServiceVisitAttachmentInputSchema = z
   })
   .strict();
 
+export const bundledServiceVisitPartUsageInputSchema = z
+  .object({
+    partId: idSchema,
+    quantityUsed: z.number().positive('Quantity used must be greater than zero'),
+  })
+  .strict();
+
 export const bundledServiceVisitInputSchema = z
   .object({
     id: idSchema.optional(),
@@ -287,7 +397,10 @@ export const bundledServiceVisitInputSchema = z
     odometer: odometerSchema,
     title: nonEmptyText('Service title', 200),
     isDiy: z.boolean(),
+    shopId: idSchema.nullable().optional(),
     shopName: optionalText(200),
+    estimatedShopCost: nonNegativeCost.nullable().optional(),
+    partsUsed: z.array(bundledServiceVisitPartUsageInputSchema).max(200).optional(),
     warrantyExpiryDate: isoDateSchema.nullable().optional(),
     notes: optionalText(4000),
     items: z
@@ -380,6 +493,34 @@ export const carCareBackupV1Schema = z
   })
   .strict();
 
+export const carCareBackupV2Schema = z
+  .object({
+    schemaVersion: z.literal(2),
+    exportedAt: isoDateTimeSchema,
+    data: z
+      .object({
+        appSettings: appSettingsSchema,
+        vehicles: z.array(vehicleSchema),
+        vehicleSpecs: z.array(vehicleSpecSchema),
+        maintenanceItems: z.array(maintenanceItemSchema),
+        serviceLogs: z.array(serviceLogSchema),
+        serviceLogItems: z.array(serviceLogItemSchema),
+        fuelLogs: z.array(fuelLogSchema),
+        renewals: z.array(renewalSchema),
+        attachments: z.array(serializedAttachmentSchema),
+        partsInventory: z.array(partInventoryItemSchema),
+        shops: z.array(shopProfileSchema),
+        vehicleMods: z.array(vehicleModSchema),
+      })
+      .strict(),
+  })
+  .strict();
+
+export const carCareBackupSchema = z.discriminatedUnion('schemaVersion', [
+  carCareBackupV1Schema,
+  carCareBackupV2Schema,
+]);
+
 // ---------------------------------------------------------------------------
 // Inferred input helpers
 // ---------------------------------------------------------------------------
@@ -387,3 +528,5 @@ export const carCareBackupV1Schema = z
 export type CreateVehicleInput = z.infer<typeof createVehicleInputSchema>;
 export type BundledServiceVisitInputData = z.infer<typeof bundledServiceVisitInputSchema>;
 export type CarCareBackupV1Data = z.infer<typeof carCareBackupV1Schema>;
+export type CarCareBackupV2Data = z.infer<typeof carCareBackupV2Schema>;
+export type CarCareBackupData = z.infer<typeof carCareBackupSchema>;

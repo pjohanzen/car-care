@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto';
+import Dexie from 'dexie';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createCarCareDb, type CarCareDatabase } from '@/lib/db/dexie';
 import { createDexieRepositories, subscribeDataChanged } from '@/lib/repositories';
@@ -9,13 +10,17 @@ import type {
   RenewalCreateInput,
   VehicleCreateInput,
 } from '@/lib/repositories/interfaces';
-import { carCareBackupV1Schema } from '@/lib/validation/schemas';
+import {
+  carCareBackupV1Schema,
+  carCareBackupV2Schema,
+} from '@/lib/validation/schemas';
 import { evaluateVehicleMaintenance, evaluateRenewals } from '@/lib/domain/reminder-engine';
 import {
   DEFAULT_APP_SETTINGS,
   type Attachment,
   type BundledServiceVisitInput,
   type CarCareBackupV1,
+  type CarCareBackupV2,
   type Vehicle,
 } from '@/types/domain';
 
@@ -1069,13 +1074,54 @@ describe('data management — sample garage, clear, backup round-trip', () => {
     expect(viosMaintenance).toHaveLength(8);
     expect(clickMaintenance).toHaveLength(6);
 
-    // 2 bundled service logs for the Vios, 1 for the Click, all with line items.
+    // 3 bundled service logs for the Vios (including a DIY visit), 1 for the Click.
     const viosLogs = await repos.serviceLogs.listWithDetailsByVehicle(vios!.id);
     const clickLogs = await repos.serviceLogs.listWithDetailsByVehicle(click!.id);
-    expect(viosLogs).toHaveLength(2);
+    expect(viosLogs).toHaveLength(3);
     expect(clickLogs).toHaveLength(1);
     expect(viosLogs.every((entry) => entry.items.length > 0)).toBe(true);
     expect(clickLogs.every((entry) => entry.items.length > 0)).toBe(true);
+
+    // Phase 2A sample data: parts inventory, shops, and vehicle mods.
+    const parts = await repos.partsInventory.listAll();
+    expect(parts).toHaveLength(4);
+    expect(parts.some((part) => part.name === 'Toyota Oil Filter 90915-YZZD4')).toBe(true);
+    expect(parts.some((part) => part.vehicleId == null && part.name === 'DOT 4 Brake Fluid')).toBe(true);
+    const lowStock = await repos.partsInventory.list({ lowStockOnly: true });
+    expect(lowStock.some((part) => part.name === 'Toyota Oil Filter 90915-YZZD4')).toBe(true);
+
+    const shops = await repos.shops.listAll();
+    expect(shops).toHaveLength(2);
+    expect(shops.find((shop) => shop.name === 'RapidAuto Service Center')?.isFavorite).toBe(true);
+    expect(shops.some((shop) => shop.name === 'Metro Tire & Brake Specialists')).toBe(true);
+
+    const viosMods = await repos.vehicleMods.listByVehicle(vios!.id);
+    expect(viosMods).toHaveLength(2);
+    expect(viosMods.find((mod) => mod.name === '3M Ceramic IR Window Tint')).toMatchObject({
+      status: 'installed',
+      cost: 8_500,
+    });
+    expect(viosMods.find((mod) => mod.name === 'Front & Rear Dashcam Hardwire')).toMatchObject({
+      status: 'planned',
+      cost: 4_500,
+    });
+    expect(await repos.vehicleMods.listByVehicle(click!.id)).toHaveLength(0);
+
+    // Sample shop visit linked to a shop profile; DIY visit carries an estimate.
+    const brakeVisit = viosLogs.find((entry) => entry.log.title === 'Front brake pad replacement');
+    expect(brakeVisit?.log.shopId).toBe(
+      shops.find((shop) => shop.name === 'RapidAuto Service Center')?.id,
+    );
+    const diyVisit = viosLogs.find((entry) => entry.log.isDiy);
+    expect(diyVisit?.log).toMatchObject({
+      totalCost: 1_150,
+      estimatedShopCost: 2_400,
+    });
+
+    // Sample maintenance items include estimated and unestimated entries.
+    const viosSampleItems = await repos.maintenance.listByVehicle(vios!.id);
+    expect(viosSampleItems.filter((item) => item.estimatedCost != null).length).toBeGreaterThanOrEqual(3);
+    expect(viosSampleItems.filter((item) => item.estimatedCost == null).length).toBeGreaterThanOrEqual(2);
 
     // 4 fuel logs for the Vios (one partial between full tanks), 3 for the Click.
     const viosFuel = await repos.fuelLogs.listByVehicle(vios!.id);
@@ -1130,7 +1176,7 @@ describe('data management — sample garage, clear, backup round-trip', () => {
     expect(await repos.maintenance.listAll()).toHaveLength(14);
   });
 
-  it('clearAllData clears all nine tables and restores default settings', async () => {
+  it('clearAllData clears all twelve tables and restores default settings', async () => {
     await repos.dataManagement.seedSampleGarage();
     await repos.settings.update({ currencyCode: 'USD', currencySymbol: '$' });
     await repos.serviceLogs.saveBundledVisit({
@@ -1151,6 +1197,9 @@ describe('data management — sample garage, clear, backup round-trip', () => {
     expect(await db.fuelLogs.count()).toBe(0);
     expect(await db.renewals.count()).toBe(0);
     expect(await db.attachments.count()).toBe(0);
+    expect(await db.partsInventory.count()).toBe(0);
+    expect(await db.shops.count()).toBe(0);
+    expect(await db.vehicleMods.count()).toBe(0);
     expect(await repos.settings.get()).toEqual(DEFAULT_APP_SETTINGS);
   });
 
@@ -1191,23 +1240,32 @@ describe('data management — sample garage, clear, backup round-trip', () => {
       serviceLogItems: await db.serviceLogItems.toArray(),
       fuelLogs: await db.fuelLogs.toArray(),
       renewals: await db.renewals.toArray(),
+      partsInventory: await db.partsInventory.toArray(),
+      shops: await db.shops.toArray(),
+      vehicleMods: await db.vehicleMods.toArray(),
       settings: await repos.settings.get(),
     };
 
     const backup = await repos.dataManagement.exportBackup();
-    expect(backup.schemaVersion).toBe(1);
-    expect(carCareBackupV1Schema.safeParse(backup).success).toBe(true);
+    expect(backup.schemaVersion).toBe(2);
+    expect(carCareBackupV2Schema.safeParse(backup).success).toBe(true);
     expect(backup.data.vehicles).toHaveLength(2);
     expect(backup.data.attachments).toHaveLength(1);
     expect(backup.data.attachments[0]?.id).toBe(attachmentId);
     expect(backup.data.attachments[0]?.dataBase64.length).toBeGreaterThan(0);
+    expect(backup.data.partsInventory).toHaveLength(4);
+    expect(backup.data.shops).toHaveLength(2);
+    expect(backup.data.vehicleMods).toHaveLength(2);
 
     // JSON serialization must work (it's what a user downloads/uploads).
-    const jsonRoundTrip = JSON.parse(JSON.stringify(backup)) as CarCareBackupV1;
+    const jsonRoundTrip = JSON.parse(JSON.stringify(backup)) as CarCareBackupV2;
 
     await repos.dataManagement.clearAllData();
     expect(await db.vehicles.count()).toBe(0);
     expect(await db.attachments.count()).toBe(0);
+    expect(await db.partsInventory.count()).toBe(0);
+    expect(await db.shops.count()).toBe(0);
+    expect(await db.vehicleMods.count()).toBe(0);
 
     await repos.dataManagement.importBackup(jsonRoundTrip);
 
@@ -1219,6 +1277,9 @@ describe('data management — sample garage, clear, backup round-trip', () => {
     expect(await db.serviceLogItems.toArray()).toEqual(snapshot.serviceLogItems);
     expect(await db.fuelLogs.toArray()).toEqual(snapshot.fuelLogs);
     expect(await db.renewals.toArray()).toEqual(snapshot.renewals);
+    expect(await db.partsInventory.toArray()).toEqual(snapshot.partsInventory);
+    expect(await db.shops.toArray()).toEqual(snapshot.shops);
+    expect(await db.vehicleMods.toArray()).toEqual(snapshot.vehicleMods);
     expect(await repos.settings.get()).toEqual(snapshot.settings);
 
     const restored = await repos.attachments.getById(attachmentId);
@@ -1236,17 +1297,67 @@ describe('data management — sample garage, clear, backup round-trip', () => {
     expect(details?.items).toHaveLength(1);
   });
 
+  it('imports a Phase 1 V1 backup cleanly, clearing Phase 2A tables', async () => {
+    await repos.dataManagement.seedSampleGarage();
+    expect(await db.partsInventory.count()).toBe(4);
+    expect(await db.shops.count()).toBe(2);
+    expect(await db.vehicleMods.count()).toBe(2);
+
+    const v1Backup: CarCareBackupV1 = {
+      schemaVersion: 1,
+      exportedAt: NOW,
+      data: {
+        appSettings: { ...DEFAULT_APP_SETTINGS },
+        vehicles: [
+          {
+            id: 'veh_v1',
+            name: 'Legacy V1 Vehicle',
+            make: 'Honda',
+            model: 'Civic',
+            year: 2020,
+            type: 'car',
+            distanceUnit: 'km',
+            fuelUnit: 'L',
+            currentOdometer: 12_345,
+            odometerUpdatedAt: NOW,
+            isArchived: false,
+            createdAt: NOW,
+            updatedAt: NOW,
+          },
+        ],
+        vehicleSpecs: [],
+        maintenanceItems: [],
+        serviceLogs: [],
+        serviceLogItems: [],
+        fuelLogs: [],
+        renewals: [],
+        attachments: [],
+      },
+    };
+    expect(carCareBackupV1Schema.safeParse(v1Backup).success).toBe(true);
+
+    await repos.dataManagement.importBackup(v1Backup);
+
+    expect(await repos.vehicles.list({ includeArchived: true })).toHaveLength(1);
+    expect((await repos.vehicles.list())[0]?.name).toBe('Legacy V1 Vehicle');
+    expect(await db.partsInventory.count()).toBe(0);
+    expect(await db.shops.count()).toBe(0);
+    expect(await db.vehicleMods.count()).toBe(0);
+    expect(await db.serviceLogs.count()).toBe(0);
+    expect(await repos.settings.get()).toEqual(DEFAULT_APP_SETTINGS);
+  });
+
   it('importBackup rejects invalid backups before clearing any existing data', async () => {
     const vehicle = await createVehicle({ name: 'Keep me safe' });
     await repos.fuelLogs.create(fuelInput(vehicle.id));
 
     const validBackup = await repos.dataManagement.exportBackup();
 
-    const badVehicleBackup = JSON.parse(JSON.stringify(validBackup)) as CarCareBackupV1;
+    const badVehicleBackup = JSON.parse(JSON.stringify(validBackup)) as CarCareBackupV2;
     (badVehicleBackup.data.vehicles[0] as { year: number }).year = 1700;
     await expect(repos.dataManagement.importBackup(badVehicleBackup)).rejects.toThrow();
 
-    const badBase64Backup = JSON.parse(JSON.stringify(validBackup)) as CarCareBackupV1;
+    const badBase64Backup = JSON.parse(JSON.stringify(validBackup)) as CarCareBackupV2;
     badBase64Backup.data.attachments = [
       {
         id: 'att_bad',
@@ -1264,8 +1375,8 @@ describe('data management — sample garage, clear, backup round-trip', () => {
 
     const wrongVersion = {
       ...JSON.parse(JSON.stringify(validBackup)),
-      schemaVersion: 2,
-    } as unknown as CarCareBackupV1;
+      schemaVersion: 99,
+    } as unknown as CarCareBackupV2;
     await expect(repos.dataManagement.importBackup(wrongVersion)).rejects.toThrow();
 
     // Existing data untouched.
@@ -1281,7 +1392,7 @@ describe('data management — sample garage, clear, backup round-trip', () => {
     // Duplicate primary keys inside the backup: the second put overwrites in
     // bulkPut, so instead inject a duplicate unique vehicleSpec.vehicleId for
     // two different spec rows, which violates the &vehicleId index and aborts.
-    const conflicting = JSON.parse(JSON.stringify(backup)) as CarCareBackupV1;
+    const conflicting = JSON.parse(JSON.stringify(backup)) as CarCareBackupV2;
     conflicting.data.vehicles = [
       { ...conflicting.data.vehicles[0]!, id: 'veh_new_1', name: 'New 1' },
       { ...conflicting.data.vehicles[0]!, id: 'veh_new_2', name: 'New 2' },
@@ -1356,5 +1467,651 @@ describe('data change notifications', () => {
     await expect(repos.vehicles.create(vehicleInput({ year: 1800 }))).rejects.toThrow();
     await expect(repos.vehicles.updateOdometer('missing', 100)).rejects.toThrow();
     expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Phase 2A: Dexie v1 -> v2 upgrade, parts, shops, mods
+// ---------------------------------------------------------------------------
+
+describe('Dexie schema v1 -> v2 upgrade', () => {
+  it('preserves pre-existing v1 data and exposes the new Phase 2A tables', async () => {
+    const legacyName = `car-care-upgrade-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const legacy = new Dexie(legacyName);
+    legacy.version(1).stores({
+      vehicles: 'id, type, isArchived, updatedAt',
+      vehicleSpecs: 'id, &vehicleId, updatedAt',
+      maintenanceItems: 'id, vehicleId, category, isActive, [vehicleId+isActive]',
+      serviceLogs: 'id, vehicleId, date, odometer, [vehicleId+date]',
+      serviceLogItems: 'id, serviceLogId, vehicleId, maintenanceItemId',
+      fuelLogs: 'id, vehicleId, date, odometer, [vehicleId+odometer]',
+      renewals: 'id, vehicleId, type, expiryDate, [vehicleId+expiryDate]',
+      attachments: 'id, entityId, vehicleId, [entityType+entityId]',
+      appSettings: 'id',
+    });
+    await legacy.open();
+    await legacy.table('vehicles').put({
+      id: 'veh_legacy',
+      name: 'Legacy Car',
+      make: 'Toyota',
+      model: 'Corolla',
+      year: 2020,
+      type: 'car',
+      distanceUnit: 'km',
+      fuelUnit: 'L',
+      currentOdometer: 12345,
+      odometerUpdatedAt: NOW,
+      isArchived: false,
+      createdAt: NOW,
+      updatedAt: NOW,
+    });
+    await legacy.table('serviceLogs').put({
+      id: 'log_legacy',
+      vehicleId: 'veh_legacy',
+      date: '2026-12-01',
+      odometer: 12000,
+      title: 'Legacy visit',
+      isDiy: false,
+      shopName: 'Old Shop',
+      totalPartsCost: 1000,
+      totalLaborCost: 500,
+      totalCost: 1500,
+      createdAt: NOW,
+      updatedAt: NOW,
+    });
+    legacy.close();
+
+    const upgradedDb = createCarCareDb(legacyName);
+    try {
+      expect(upgradedDb.verno).toBe(2);
+      const upgradedRepos = createDexieRepositories(upgradedDb);
+
+      const vehicles = await upgradedRepos.vehicles.list({ includeArchived: true });
+      expect(vehicles).toHaveLength(1);
+      expect(vehicles[0]?.name).toBe('Legacy Car');
+      const logs = await upgradedRepos.serviceLogs.listAll();
+      expect(logs).toHaveLength(1);
+      expect(logs[0]?.title).toBe('Legacy visit');
+      expect(logs[0]?.shopId).toBeUndefined();
+
+      expect(await upgradedRepos.partsInventory.listAll()).toEqual([]);
+      expect(await upgradedRepos.shops.listAll()).toEqual([]);
+      expect(await upgradedRepos.vehicleMods.listAll()).toEqual([]);
+
+      const shop = await upgradedRepos.shops.create({
+        name: 'New Shop',
+        isFavorite: true,
+      });
+      const part = await upgradedRepos.partsInventory.create({
+        vehicleId: 'veh_legacy',
+        name: 'Oil Filter',
+        category: 'filter',
+        quantity: 2,
+        unit: 'pcs',
+        minQuantity: 1,
+        unitCost: 450,
+      });
+      const mod = await upgradedRepos.vehicleMods.create({
+        vehicleId: 'veh_legacy',
+        name: 'Window Tint',
+        category: 'protection',
+        date: '2026-12-10',
+        cost: 8500,
+        isDiy: false,
+        shopId: shop.id,
+        status: 'installed',
+      });
+      expect(part.id).toBeTruthy();
+      expect(mod.shopId).toBe(shop.id);
+    } finally {
+      upgradedDb.close();
+      await upgradedDb.delete();
+    }
+  });
+});
+
+describe('parts inventory repository', () => {
+  it('creates, reads, updates, validates, adjusts, and deletes parts', async () => {
+    const vehicle = await createVehicle();
+    const part = await repos.partsInventory.create({
+      vehicleId: vehicle.id,
+      name: 'Toyota Oil Filter 90915-YZZD4',
+      partNumber: '90915-YZZD4',
+      brand: 'Toyota Genuine',
+      category: 'filter',
+      quantity: 2,
+      unit: 'pcs',
+      minQuantity: 1,
+      unitCost: 450,
+      storageLocation: 'Garage cabinet',
+      quickSpecField: 'oilFilterPart',
+    });
+    expect(part.id).toMatch(/^part_/);
+    expect(part.createdAt).toBeTruthy();
+    expect(await repos.partsInventory.getById(part.id)).toEqual(part);
+
+    const updated = await repos.partsInventory.update(part.id, {
+      quantity: 3,
+      storageLocation: 'Shelf A',
+    });
+    expect(updated.quantity).toBe(3);
+    expect(updated.storageLocation).toBe('Shelf A');
+    expect(updated.updatedAt > part.updatedAt).toBe(true);
+
+    await expect(repos.partsInventory.update(part.id, { quantity: -1 })).rejects.toThrow();
+    await expect(
+      repos.partsInventory.create({
+        name: '',
+        category: 'filter',
+        quantity: 1,
+        unit: 'pcs',
+        minQuantity: 0,
+        unitCost: 100,
+      }),
+    ).rejects.toThrow();
+    expect((await repos.partsInventory.getById(part.id))?.quantity).toBe(3);
+
+    const adjustedUp = await repos.partsInventory.adjustQuantity(part.id, 1.5);
+    expect(adjustedUp.quantity).toBe(4.5);
+
+    const adjustedDown = await repos.partsInventory.adjustQuantity(part.id, -4.5);
+    expect(adjustedDown.quantity).toBe(0);
+
+    await expect(repos.partsInventory.adjustQuantity(part.id, -0.1)).rejects.toThrow(
+      /insufficient stock/i,
+    );
+    expect((await repos.partsInventory.getById(part.id))?.quantity).toBe(0);
+    await expect(repos.partsInventory.adjustQuantity('part_missing', 1)).rejects.toThrow();
+
+    await repos.partsInventory.delete(part.id);
+    expect(await repos.partsInventory.getById(part.id)).toBeNull();
+  });
+
+  it('filters by vehicle, includes garage-shared parts on request, and filters low stock', async () => {
+    const vios = await createVehicle({ name: 'Vios' });
+    const click = await createVehicle({ name: 'Click' });
+
+    const lowVios = await repos.partsInventory.create({
+      vehicleId: vios.id,
+      name: 'A Filter',
+      category: 'filter',
+      quantity: 1,
+      unit: 'pcs',
+      minQuantity: 2,
+      unitCost: 450,
+    });
+    const plentyVios = await repos.partsInventory.create({
+      vehicleId: vios.id,
+      name: 'B Oil',
+      category: 'oil_fluid',
+      quantity: 4,
+      unit: 'L',
+      minQuantity: 2,
+      unitCost: 620,
+    });
+    const clickPart = await repos.partsInventory.create({
+      vehicleId: click.id,
+      name: 'C Scooter Oil',
+      category: 'oil_fluid',
+      quantity: 2,
+      unit: 'bottle',
+      minQuantity: 1,
+      unitCost: 280,
+    });
+    const sharedPart = await repos.partsInventory.create({
+      vehicleId: null,
+      name: 'D Brake Fluid',
+      category: 'oil_fluid',
+      quantity: 0,
+      unit: 'bottle',
+      minQuantity: 1,
+      unitCost: 380,
+    });
+
+    expect(await repos.partsInventory.listAll()).toHaveLength(4);
+
+    const viosOnly = await repos.partsInventory.list({ vehicleId: vios.id });
+    expect(viosOnly.map((p) => p.id).sort()).toEqual([lowVios.id, plentyVios.id].sort());
+
+    const viosWithShared = await repos.partsInventory.list({
+      vehicleId: vios.id,
+      includeShared: true,
+    });
+    expect(viosWithShared.map((p) => p.id).sort()).toEqual(
+      [lowVios.id, plentyVios.id, sharedPart.id].sort(),
+    );
+    expect(viosWithShared.some((p) => p.id === clickPart.id)).toBe(false);
+
+    const lowStock = await repos.partsInventory.list({ lowStockOnly: true });
+    expect(lowStock.map((p) => p.id).sort()).toEqual([lowVios.id, sharedPart.id].sort());
+
+    const scopedLow = await repos.partsInventory.list({
+      vehicleId: vios.id,
+      includeShared: true,
+      lowStockOnly: true,
+    });
+    expect(scopedLow.map((p) => p.id).sort()).toEqual([lowVios.id, sharedPart.id].sort());
+  });
+});
+
+describe('service log — atomic parts deduction', () => {
+  it('deducts stock atomically, snapshots partsUsed, and fills shopName from shopId', async () => {
+    const vehicle = await createVehicle();
+    const shop = await repos.shops.create({
+      name: 'RapidAuto Service Center',
+      isFavorite: true,
+    });
+    const filter = await repos.partsInventory.create({
+      vehicleId: vehicle.id,
+      name: 'Oil Filter',
+      category: 'filter',
+      quantity: 5,
+      unit: 'pcs',
+      minQuantity: 2,
+      unitCost: 450,
+    });
+    const oil = await repos.partsInventory.create({
+      vehicleId: vehicle.id,
+      name: 'Engine Oil',
+      category: 'oil_fluid',
+      quantity: 4,
+      unit: 'L',
+      minQuantity: 2,
+      unitCost: 620,
+    });
+
+    const saved = await repos.serviceLogs.saveBundledVisit(
+      visitInput(vehicle.id, {
+        shopId: shop.id,
+        shopName: undefined,
+        estimatedShopCost: 3200,
+        partsUsed: [
+          { partId: filter.id, quantityUsed: 2 },
+          { partId: oil.id, quantityUsed: 3.9 },
+        ],
+      }),
+    );
+
+    expect(saved.log.shopId).toBe(shop.id);
+    expect(saved.log.shopName).toBe('RapidAuto Service Center');
+    expect(saved.log.estimatedShopCost).toBe(3200);
+    expect(saved.log.partsUsed).toEqual([
+      {
+        partId: filter.id,
+        partName: 'Oil Filter',
+        quantityUsed: 2,
+        unit: 'pcs',
+        unitCost: 450,
+        totalCost: 900,
+      },
+      {
+        partId: oil.id,
+        partName: 'Engine Oil',
+        quantityUsed: 3.9,
+        unit: 'L',
+        unitCost: 620,
+        totalCost: 2418,
+      },
+    ]);
+    expect((await repos.partsInventory.getById(filter.id))?.quantity).toBe(3);
+    expect((await repos.partsInventory.getById(oil.id))?.quantity).toBeCloseTo(0.1, 5);
+  });
+
+  it('applies the net delta when editing a visit and restores stock when parts are removed', async () => {
+    const vehicle = await createVehicle();
+    const filter = await repos.partsInventory.create({
+      vehicleId: vehicle.id,
+      name: 'Oil Filter',
+      category: 'filter',
+      quantity: 5,
+      unit: 'pcs',
+      minQuantity: 1,
+      unitCost: 450,
+    });
+    const oil = await repos.partsInventory.create({
+      vehicleId: vehicle.id,
+      name: 'Engine Oil',
+      category: 'oil_fluid',
+      quantity: 4,
+      unit: 'L',
+      minQuantity: 1,
+      unitCost: 620,
+    });
+
+    const first = await repos.serviceLogs.saveBundledVisit(
+      visitInput(vehicle.id, {
+        partsUsed: [
+          { partId: filter.id, quantityUsed: 2 },
+          { partId: oil.id, quantityUsed: 3 },
+        ],
+      }),
+    );
+    expect((await repos.partsInventory.getById(filter.id))?.quantity).toBe(3);
+    expect((await repos.partsInventory.getById(oil.id))?.quantity).toBe(1);
+
+    // Reduce filter usage (2 -> 1) and increase oil usage (3 -> 3.5).
+    const edited = await repos.serviceLogs.saveBundledVisit(
+      visitInput(vehicle.id, {
+        id: first.log.id,
+        partsUsed: [
+          { partId: filter.id, quantityUsed: 1 },
+          { partId: oil.id, quantityUsed: 3.5 },
+        ],
+      }),
+    );
+    expect(edited.log.id).toBe(first.log.id);
+    expect(edited.log.partsUsed?.map((u) => [u.partName, u.quantityUsed])).toEqual([
+      ['Oil Filter', 1],
+      ['Engine Oil', 3.5],
+    ]);
+    expect((await repos.partsInventory.getById(filter.id))?.quantity).toBe(4);
+    expect((await repos.partsInventory.getById(oil.id))?.quantity).toBeCloseTo(0.5, 5);
+
+    // Removing parts usage from the visit restores all previously consumed stock.
+    const cleared = await repos.serviceLogs.saveBundledVisit(
+      visitInput(vehicle.id, {
+        id: first.log.id,
+      }),
+    );
+    expect(cleared.log.partsUsed).toBeUndefined();
+    expect((await repos.partsInventory.getById(filter.id))?.quantity).toBe(5);
+    expect((await repos.partsInventory.getById(oil.id))?.quantity).toBe(4);
+  });
+
+  it('rolls back the entire visit when a requested part has insufficient stock', async () => {
+    const vehicle = await createVehicle({ currentOdometer: 10_000 });
+    const maintenance = await repos.maintenance.create({
+      vehicleId: vehicle.id,
+      name: 'Engine oil & filter',
+      category: 'fluid',
+      intervalDistance: 5000,
+      intervalMonths: 6,
+      lastDoneDate: null,
+      lastDoneOdometer: null,
+      isActive: true,
+    });
+    const part = await repos.partsInventory.create({
+      vehicleId: vehicle.id,
+      name: 'Oil Filter',
+      category: 'filter',
+      quantity: 2,
+      unit: 'pcs',
+      minQuantity: 1,
+      unitCost: 450,
+    });
+    const listener = vi.fn();
+    subscribeDataChanged(listener);
+
+    await expect(
+      repos.serviceLogs.saveBundledVisit(
+        visitInput(vehicle.id, {
+          odometer: 10_800,
+          partsUsed: [{ partId: part.id, quantityUsed: 3 }],
+          items: [
+            {
+              maintenanceItemId: maintenance.id,
+              itemType: 'scheduled',
+              name: 'Engine oil & filter',
+              partsCost: 1000,
+              laborCost: 500,
+            },
+          ],
+        }),
+      ),
+    ).rejects.toThrow(
+      'Insufficient stock for "Oil Filter": requested 3 pcs, only 2 pcs available',
+    );
+
+    // Nothing was persisted and the transaction rolled back completely.
+    expect(listener).not.toHaveBeenCalled();
+    expect(await repos.serviceLogs.listAll()).toHaveLength(0);
+    expect(await db.serviceLogItems.count()).toBe(0);
+    expect((await repos.partsInventory.getById(part.id))?.quantity).toBe(2);
+    expect((await repos.maintenance.getById(maintenance.id))?.lastDoneOdometer).toBeNull();
+    expect((await repos.vehicles.getById(vehicle.id))?.currentOdometer).toBe(10_000);
+  });
+});
+
+describe('shops repository', () => {
+  it('creates, updates, lists, and deletes shops', async () => {
+    const shop = await repos.shops.create({
+      name: 'RapidAuto Service Center',
+      address: '123 Timog Avenue',
+      phone: '(02) 8123-4567',
+      specialty: 'PMS & brakes',
+      isFavorite: false,
+    });
+    expect(shop.id).toMatch(/^shop_/);
+    expect(await repos.shops.getById(shop.id)).toEqual(shop);
+
+    const updated = await repos.shops.update(shop.id, { isFavorite: true, notes: 'Great work' });
+    expect(updated.isFavorite).toBe(true);
+    expect(updated.notes).toBe('Great work');
+    expect(updated.updatedAt > shop.updatedAt).toBe(true);
+    await expect(repos.shops.update(shop.id, { name: '' })).rejects.toThrow();
+    await expect(repos.shops.update('shop_missing', { name: 'X' })).rejects.toThrow();
+
+    await repos.shops.create({ name: 'Metro Tire & Brake Specialists', isFavorite: false });
+    const all = await repos.shops.listAll();
+    expect(all.map((s) => s.name)).toEqual([
+      'Metro Tire & Brake Specialists',
+      'RapidAuto Service Center',
+    ]);
+
+    await repos.shops.delete(shop.id);
+    expect(await repos.shops.getById(shop.id)).toBeNull();
+    expect(await repos.shops.listAll()).toHaveLength(1);
+  });
+
+  it('deleting a shop clears shopId on linked logs and mods while preserving shopName', async () => {
+    const vehicle = await createVehicle();
+    const shop = await repos.shops.create({ name: 'RapidAuto Service Center', isFavorite: true });
+    const otherShop = await repos.shops.create({ name: 'Other Shop', isFavorite: false });
+
+    const visit = await repos.serviceLogs.saveBundledVisit(
+      visitInput(vehicle.id, {
+        shopId: shop.id,
+        shopName: undefined,
+      }),
+    );
+    expect(visit.log.shopName).toBe('RapidAuto Service Center');
+
+    const otherVisit = await repos.serviceLogs.saveBundledVisit(
+      visitInput(vehicle.id, {
+        date: '2026-11-01',
+        shopId: otherShop.id,
+        shopName: undefined,
+      }),
+    );
+
+    const mod = await repos.vehicleMods.create({
+      vehicleId: vehicle.id,
+      name: '3M Ceramic IR Window Tint',
+      category: 'protection',
+      date: '2026-12-01',
+      cost: 8500,
+      isDiy: false,
+      shopId: shop.id,
+      shopName: 'RapidAuto Service Center',
+      status: 'installed',
+    });
+
+    await repos.shops.delete(shop.id);
+
+    const logAfter = await repos.serviceLogs.getById(visit.log.id);
+    expect(logAfter?.shopId).toBeNull();
+    expect(logAfter?.shopName).toBe('RapidAuto Service Center');
+    const modAfter = await repos.vehicleMods.getById(mod.id);
+    expect(modAfter?.shopId).toBeNull();
+    expect(modAfter?.shopName).toBe('RapidAuto Service Center');
+
+    const otherAfter = await repos.serviceLogs.getById(otherVisit.log.id);
+    expect(otherAfter?.shopId).toBe(otherShop.id);
+    expect(otherAfter?.shopName).toBe('Other Shop');
+  });
+});
+
+describe('vehicle mods repository', () => {
+  it('creates, lists, updates, validates, and deletes mods', async () => {
+    const vios = await createVehicle({ name: 'Vios' });
+    const click = await createVehicle({ name: 'Click' });
+    const mod = await repos.vehicleMods.create({
+      vehicleId: vios.id,
+      name: '3M Ceramic IR Window Tint',
+      category: 'protection',
+      date: '2026-12-01',
+      odometer: 24000,
+      cost: 8500,
+      isDiy: false,
+      shopName: 'RapidAuto Service Center',
+      status: 'installed',
+      warrantyUntil: '2031-12-01',
+    });
+    expect(mod.id).toMatch(/^mod_/);
+    expect(await repos.vehicleMods.getById(mod.id)).toEqual(mod);
+
+    await repos.vehicleMods.create({
+      vehicleId: vios.id,
+      name: 'Front & Rear Dashcam Hardwire',
+      category: 'audio_electronics',
+      date: '2026-12-20',
+      cost: 4500,
+      isDiy: true,
+      status: 'planned',
+    });
+    await repos.vehicleMods.create({
+      vehicleId: click.id,
+      name: 'Top Box',
+      category: 'utility',
+      date: '2026-11-15',
+      cost: 3500,
+      isDiy: false,
+      status: 'installed',
+    });
+
+    const viosMods = await repos.vehicleMods.listByVehicle(vios.id);
+    expect(viosMods).toHaveLength(2);
+    // Sorted by date descending.
+    expect(viosMods[0]?.name).toBe('Front & Rear Dashcam Hardwire');
+    expect(await repos.vehicleMods.listAll()).toHaveLength(3);
+
+    const updated = await repos.vehicleMods.update(mod.id, {
+      status: 'removed',
+      cost: 8000,
+    });
+    expect(updated.status).toBe('removed');
+    expect(updated.cost).toBe(8000);
+    expect(updated.updatedAt > mod.updatedAt).toBe(true);
+    await expect(repos.vehicleMods.update(mod.id, { cost: -1 })).rejects.toThrow();
+    await expect(repos.vehicleMods.update('mod_missing', { cost: 1 })).rejects.toThrow();
+
+    await repos.vehicleMods.delete(mod.id);
+    expect(await repos.vehicleMods.getById(mod.id)).toBeNull();
+    expect(await repos.vehicleMods.listByVehicle(vios.id)).toHaveLength(1);
+  });
+
+  it('deleting a mod cascades its vehicle_mod attachments only', async () => {
+    const vehicle = await createVehicle();
+    const mod = await repos.vehicleMods.create({
+      vehicleId: vehicle.id,
+      name: 'Window Tint',
+      category: 'protection',
+      date: '2026-12-01',
+      cost: 8500,
+      isDiy: false,
+      status: 'installed',
+    });
+    const keepMod = await repos.vehicleMods.create({
+      vehicleId: vehicle.id,
+      name: 'Dashcam',
+      category: 'audio_electronics',
+      date: '2026-12-02',
+      cost: 4500,
+      isDiy: true,
+      status: 'planned',
+    });
+    const attachment = await repos.attachments.create({
+      entityType: 'vehicle_mod',
+      entityId: mod.id,
+      vehicleId: vehicle.id,
+      fileName: 'warranty.pdf',
+      mimeType: 'application/pdf',
+      size: 4,
+      blob: makeBlob('tint'),
+    });
+    const keepAttachment = await repos.attachments.create({
+      entityType: 'vehicle_mod',
+      entityId: keepMod.id,
+      vehicleId: vehicle.id,
+      fileName: 'dashcam.pdf',
+      mimeType: 'application/pdf',
+      size: 4,
+      blob: makeBlob('dash'),
+    });
+
+    await repos.vehicleMods.delete(mod.id);
+
+    expect(await repos.attachments.getById(attachment.id)).toBeNull();
+    expect(await repos.attachments.getById(keepAttachment.id)).not.toBeNull();
+    expect(await repos.vehicleMods.getById(keepMod.id)).not.toBeNull();
+  });
+
+  it('vehicle delete cascades mods, mod attachments, and vehicle-scoped parts but keeps shared parts', async () => {
+    const vehicle = await createVehicle();
+    const other = await createVehicle({ name: 'Other' });
+    const scopedPart = await repos.partsInventory.create({
+      vehicleId: vehicle.id,
+      name: 'Scoped Filter',
+      category: 'filter',
+      quantity: 1,
+      unit: 'pcs',
+      minQuantity: 1,
+      unitCost: 450,
+    });
+    const sharedPart = await repos.partsInventory.create({
+      vehicleId: null,
+      name: 'Shared Brake Fluid',
+      category: 'oil_fluid',
+      quantity: 1,
+      unit: 'bottle',
+      minQuantity: 1,
+      unitCost: 380,
+    });
+    const otherPart = await repos.partsInventory.create({
+      vehicleId: other.id,
+      name: 'Other Oil',
+      category: 'oil_fluid',
+      quantity: 2,
+      unit: 'L',
+      minQuantity: 1,
+      unitCost: 600,
+    });
+    const mod = await repos.vehicleMods.create({
+      vehicleId: vehicle.id,
+      name: 'Window Tint',
+      category: 'protection',
+      date: '2026-12-01',
+      cost: 8500,
+      isDiy: false,
+      status: 'installed',
+    });
+    const modAttachment = await repos.attachments.create({
+      entityType: 'vehicle_mod',
+      entityId: mod.id,
+      vehicleId: vehicle.id,
+      fileName: 'tint.pdf',
+      mimeType: 'application/pdf',
+      size: 4,
+      blob: makeBlob('tint'),
+    });
+
+    await repos.vehicles.delete(vehicle.id);
+
+    expect(await repos.vehicleMods.getById(mod.id)).toBeNull();
+    expect(await repos.attachments.getById(modAttachment.id)).toBeNull();
+    expect(await repos.partsInventory.getById(scopedPart.id)).toBeNull();
+    expect(await repos.partsInventory.getById(sharedPart.id)).not.toBeNull();
+    expect(await repos.partsInventory.getById(otherPart.id)).not.toBeNull();
+    expect(await repos.vehicles.getById(other.id)).not.toBeNull();
   });
 });

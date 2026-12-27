@@ -4,6 +4,7 @@ import type {
   Renewal,
   ServiceLogWithDetails,
   Vehicle,
+  VehicleMod,
 } from '@/types/domain';
 import { todayIsoDate } from './formatters';
 
@@ -21,7 +22,7 @@ import { todayIsoDate } from './formatters';
  * and DST shifts never move a record into a neighbouring bucket.
  */
 
-export type CostCategoryKey = 'maintenance' | 'repairs' | 'fuel' | 'paperwork';
+export type CostCategoryKey = 'maintenance' | 'repairs' | 'fuel' | 'paperwork' | 'mods';
 
 export interface CategorySpendItem {
   key: CostCategoryKey;
@@ -37,6 +38,8 @@ export interface MonthlySpendPoint {
   repairs: number;
   fuel: number;
   paperwork: number;
+  /** Present only when mods are included in the analytics totals. */
+  mods?: number;
   total: number;
 }
 
@@ -53,6 +56,8 @@ export interface CostAnalyticsSummary {
   monthSpend: number;
   yearSpend: number;
   lifetimeSpend: number;
+  /** Installed-mods spend in scope, always computed so UI can toggle display. */
+  modsSpend: number;
   categories: CategorySpendItem[];
   monthlyTrend: MonthlySpendPoint[];
   vehicleCostPerDistance: VehicleCostPerDistance[];
@@ -64,6 +69,9 @@ export interface ComputeCostAnalyticsParams {
   serviceLogsWithDetails: ServiceLogWithDetails[];
   fuelLogs: FuelLog[];
   renewals: Renewal[];
+  vehicleMods?: VehicleMod[];
+  /** Defaults to false so Phase 1 totals remain unchanged. */
+  includeMods?: boolean;
   vehicleId?: string | null;
   asOfDateIso?: string;
   trendMonths?: number;
@@ -76,11 +84,20 @@ const CATEGORY_ORDER: readonly CostCategoryKey[] = [
   'paperwork',
 ];
 
+const CATEGORY_ORDER_WITH_MODS: readonly CostCategoryKey[] = [
+  'maintenance',
+  'repairs',
+  'fuel',
+  'paperwork',
+  'mods',
+];
+
 const CATEGORY_LABELS: Record<CostCategoryKey, string> = {
   maintenance: 'Maintenance',
   repairs: 'Repairs',
   fuel: 'Fuel',
   paperwork: 'Paperwork',
+  mods: 'Mods & Upgrades',
 };
 
 const MONTH_LABELS = [
@@ -109,7 +126,7 @@ interface SpendEntry {
 }
 
 function emptyCategoryAmounts(): Record<CostCategoryKey, number> {
-  return { maintenance: 0, repairs: 0, fuel: 0, paperwork: 0 };
+  return { maintenance: 0, repairs: 0, fuel: 0, paperwork: 0, mods: 0 };
 }
 
 function toAmount(value: number): number {
@@ -137,8 +154,12 @@ function formatMonthLabel(year: number, month: number): string {
   return `${monthLabel} '${shortYear}`;
 }
 
-function makeTrendPoint(year: number, month: number): MonthlySpendPoint {
-  return {
+function makeTrendPoint(
+  year: number,
+  month: number,
+  includeMods: boolean,
+): MonthlySpendPoint {
+  const base: MonthlySpendPoint = {
     monthKey: formatMonthKey(year, month),
     label: formatMonthLabel(year, month),
     maintenance: 0,
@@ -147,6 +168,8 @@ function makeTrendPoint(year: number, month: number): MonthlySpendPoint {
     paperwork: 0,
     total: 0,
   };
+  if (includeMods) base.mods = 0;
+  return base;
 }
 
 function resolveReferenceDate(asOfDateIso?: string): { year: number; month: number } {
@@ -201,6 +224,8 @@ export function computeCostAnalytics(
     serviceLogsWithDetails,
     fuelLogs,
     renewals,
+    vehicleMods,
+    includeMods = false,
     vehicleId,
     asOfDateIso,
     trendMonths,
@@ -266,6 +291,18 @@ export function computeCostAnalytics(
     addSpend(renewal.vehicleId, 'paperwork', renewal.cost, renewalDateSource(renewal));
   }
 
+  // Installed mods spend is always summarized; only included in the spend
+  // entries (and therefore totals/categories/trend) when `includeMods` is true.
+  let modsSpend = 0;
+  for (const mod of vehicleMods ?? []) {
+    if (!isInScope(mod.vehicleId) || mod.status !== 'installed') continue;
+    const amount = toAmount(mod.cost);
+    modsSpend += amount;
+    if (includeMods) {
+      addSpend(mod.vehicleId, 'mods', amount, mod.date);
+    }
+  }
+
   // --- Time windows & monthly trend scaffolding ----------------------------
   const reference = resolveReferenceDate(asOfDateIso);
   const referenceMonthKey = formatMonthKey(reference.year, reference.month);
@@ -279,7 +316,7 @@ export function computeCostAnalytics(
     const monthIndex = referenceMonthIndex - offset;
     const year = Math.floor(monthIndex / 12);
     const month = (((monthIndex % 12) + 12) % 12) + 1;
-    const point = makeTrendPoint(year, month);
+    const point = makeTrendPoint(year, month, includeMods);
     monthlyTrend.push(point);
     trendByMonth.set(point.monthKey, point);
   }
@@ -306,12 +343,17 @@ export function computeCostAnalytics(
 
     const trendPoint = trendByMonth.get(entry.monthKey);
     if (trendPoint) {
-      trendPoint[entry.category] += entry.amount;
+      if (entry.category === 'mods') {
+        trendPoint.mods = (trendPoint.mods ?? 0) + entry.amount;
+      } else {
+        trendPoint[entry.category] += entry.amount;
+      }
       trendPoint.total += entry.amount;
     }
   }
 
-  const categories: CategorySpendItem[] = CATEGORY_ORDER.map((key) => {
+  const categoryOrder = includeMods ? CATEGORY_ORDER_WITH_MODS : CATEGORY_ORDER;
+  const categories: CategorySpendItem[] = categoryOrder.map((key) => {
     const amount = categoryTotals[key];
     return {
       key,
@@ -394,6 +436,7 @@ export function computeCostAnalytics(
     monthSpend,
     yearSpend,
     lifetimeSpend,
+    modsSpend,
     categories,
     monthlyTrend,
     vehicleCostPerDistance,
