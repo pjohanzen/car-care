@@ -1,9 +1,9 @@
-# Car Care — Phase 1 MVP Roadmap
+# Car Care — Roadmap (Phase 1 MVP + Phase 2A)
 
 **Product:** Offline-first vehicle maintenance, fuel, and renewal tracker  
-**Scope:** Phase 1 MVP (Cycles 0–4) — **COMPLETE**  
-**Current cycle:** Phase 1 MVP Complete — Cycle 4 `DONE` (Cycles 0–4 all `DONE`)  
-**Last updated:** 2026-12-25  
+**Scope:** Phase 1 MVP (Cycles 0–4) — **COMPLETE**; Phase 2A local-first expansion (Cycles 5–8) — **IN PROGRESS**  
+**Current cycle:** Phase 2A — Cycle 5 `DONE`; Cycle 6 `PLANNED` (Cycles 6–8 `PLANNED`; Phase 2B Supabase/push/OCR remains `FUTURE / OPTIONAL`)  
+**Last updated:** 2026-12-27  
 **Governing directive:** [orchestration-prompt.md](orchestration-prompt.md)
 
 > **Status values:** `PLANNED`, `IN_PROGRESS`, `BLOCKED`, `DONE`. A cycle is `DONE` only after Lead review, Worker C QA gate, and checkpoint. Cycle checklist boxes close at checkpoint, not when work is merely authored.
@@ -40,7 +40,11 @@
 | CC-017 | P0 | Complete unit test suite and three-viewport Playwright E2E | 4 | Unit tests cover domain/storage/engines; E2E runs at mobile `390x844`, tablet `768x1024`, and desktop `1440x900`. |
 | CC-018 | P2 | Accessibility audit and remediation | 4 | Keyboard, focus, label, and contrast checks pass for core flows. |
 | CC-019 | P0 | Zero console/hydration errors and final verification | 4 | No console or hydration errors in tested flows; all gates pass and final checkpoint is recorded. |
-| CC-020 | P3 | Supabase auth and cloud sync (Phase 2) | Post-MVP | Future only: implemented behind existing repository interfaces; no Phase 1 dependency or network requirement. |
+| CC-023 | P1 | Phase 2A schema v2, new repositories, and domain engines | 5 | Additive Dexie v2 schema adds parts inventory, shops, and vehicle mods tables plus service-log `shopId`; repository interfaces/implementations, cost forecast, shop comparison, and DIY savings engines are unit-tested; backup v2 exports and imports v1 backups. |
+| CC-024 | P1 | Parts Shelf and Shop Directory UI | 6 | Users can manage a parts inventory shelf (shared/vehicle, low stock, atomic quantity adjust) and a shop directory (create/edit/delete with linked service logs and mods safely unlinked) through repository-backed UI. |
+| CC-025 | P1 | Cost Forecast, Shop Comparison & DIY Savings UI | 7 | Forecast, shop comparison, and DIY savings engines surface in dashboard/vehicle views with real-cost-only labeling and no fabricated estimates. |
+| CC-026 | P1 | Vehicle Mods UI, Phase 2A E2E coverage and hardening QA gate | 8 | Vehicle mods can be managed with attachments; Phase 2A flows are covered by Vitest and 3-viewport Playwright; all 6 gates pass and Phase 2A checkpoint is recorded. |
+| CC-020 | P3 | Supabase auth and cloud sync (Phase 2B / Future / Optional) | Post-MVP | Future only: implemented behind existing repository interfaces; no Phase 1 dependency or network requirement. |
 | CC-021 | P3 | Push notifications (Phase 2) | Post-MVP | Future only: reminder delivery beyond local app/`.ics`; not implemented in Phase 1. |
 | CC-022 | P3 | OCR receipt scanning (Phase 2 / Future / Optional) | Post-MVP | Future optional only: manual receipt attachment/storage ships in Phase 1; no OCR dependency or external service in Phase 1. |
 
@@ -137,11 +141,69 @@
 
 **Checkpoint:** `DONE` 2026-12-25 — code commit `e581c52` (`test(cycle-4): add Playwright E2E suite covering full offline lifecycle, backup round-trip, print passport & 3 viewports`), which adds `tests/e2e/car-care.spec.ts` (2 acceptance tests executed across `mobile` 390x844, `tablet` 768x1024, and `desktop` 1440x900 = 6 E2E runs). Worker C QA gate green on all 5 gates: `tsc` exit 0 (no output); `lint` exit 0 (zero findings); `vitest` 11 files / 239 tests; `build` exit 0 (10 routes); `playwright` `6 passed (16.5s)` with zero console errors, zero `pageerror`s, zero hydration warnings, zero horizontal overflow across all 9 checked routes per viewport, skip-link/main-landmark/keyboard checks, and PWA manifest + icons + `/sw.js` + active service worker verified. **Phase 1 MVP (Cycles 0–4) is COMPLETE.** Playwright stress run (`--repeat-each=2`) passed `12 passed (27.9s)`. No open release-blocking findings (see `.agents/progress.md`).
 
-## Phase 2 / Future / Optional (Out of Scope for Phase 1)
+## Phase 2A — Local-First Expansion (Cycles 5–8)
 
-**Status of all items below: `P3 / FUTURE / OPTIONAL` — not started, not implemented, and explicitly outside the completed Phase 1 MVP.**
+**Scope:** Additive offline-first data layer, domain engines, and local UI surfaces for parts inventory, shops, vehicle mods, cost forecasting, shop comparison, and DIY savings. No network dependency, no auth, and no new external services.
 
-These items are recorded for architectural awareness only. **Do not implement them, add their dependencies, create active UI toggles for them, or require network access for them during Cycles 0–4.**
+### Cycle 5 — Phase 2A: Schema, Repositories & Domain Engines (`DONE`)
+
+**Goal:** Extend the offline-first local data layer and pure domain engines for Phase 2A without breaking Phase 1 data, exports, or workflows.  
+**Priority items:** CC-023.  
+**Depends on:** Green Cycle 4 checkpoint (`e581c52`).
+
+- [x] Dexie schema v2 as an additive, lossless upgrade from v1: `partsInventory`, `shops`, and `vehicleMods` tables plus `shopId` indexed on `serviceLogs`.
+- [x] Repository contracts and Dexie implementations for parts inventory (shared/vehicle filtering, low-stock filter, atomic quantity adjustment), shops (delete atomically clears linked `shopId` while preserving `shopName`), and vehicle mods (delete cleans up attachments).
+- [x] Cost forecast engine (`src/lib/domain/cost-forecast.ts`) with 3/6/12-month horizons and strict real-cost sourcing (`user_estimate`, `historical_average`, `renewal_cost`, or `unestimated` with `projectedCost: null`).
+- [x] Shop comparison & detail helpers (`src/lib/domain/shop-comparison.ts`) aggregating real logged line items only, and DIY savings engine (`src/lib/domain/diy-savings.ts`) comparing only explicit `estimatedShopCost` against actual DIY cost.
+- [x] Domain types, Zod validation schemas, backup export v2 with v1 import compatibility, hook/repository wiring, and unit tests covering new repositories and engines.
+
+**Exit criteria:** All 6 gates pass; schema v2 exports and v1 backups import cleanly; no fabricated cost estimates; UI/app code imports repositories only (zero `dexie`/`@/lib/db` imports); all unit suites green.  
+**Checkpoint:** `DONE` 2026-12-27 — code commit `eae25aa` (`feat(cycle-5): upgrade Dexie schema to v2, add parts/shops/mods repositories, forecast/comparison/DIY engines & unit tests`). Worker C QA gate green on all 6 gates: `typecheck` exit `0`; `lint` exit `0`; `vitest` 14 files / 284 tests; `build` exit `0` (10 routes); `playwright` `6 passed (19.9s)` across `mobile`/`tablet`/`desktop`; `git grep -n '<user-home>/'` empty. Test-only E2E spec updates assert `schemaVersion: 2` and the restore preview `Schema v2` (no `src/**` edits by Worker C); architecture grep clean; no root `AGENTS.md`/stray temp files (see `.agents/progress.md`).
+
+### Cycle 6 — Parts Shelf & Shop Directory UI (`PLANNED`)
+
+**Goal:** Surface the Phase 2A inventory and shop repositories in responsive, repository-backed UI.  
+**Priority items:** CC-024.  
+**Depends on:** Cycle 5 checkpoint (`eae25aa`).
+
+- [ ] Parts Shelf UI: list/search/filter parts (shared vs vehicle, low stock), create/edit/delete, atomic quantity +/− adjustment, and low-stock indicators.
+- [ ] Shop Directory UI: list/search shops, favorite toggle, create/edit/delete, and safe unlink behavior for linked service logs and mods.
+- [ ] Wire parts/shop selection into vehicle/service workflows where applicable; keep loading/empty/error states polished across mobile, tablet, and desktop.
+- [ ] Add unit/component coverage as appropriate; keep all 6 gates green including 3-viewport Playwright.
+
+**Exit criteria:** Parts Shelf and Shop Directory flows work offline end to end through repository interfaces, with no direct Dexie/DB imports in `src/app`, `src/components`, or `src/hooks`; all 6 gates pass; checkpoint recorded.
+
+### Cycle 7 — Cost Forecast, Shop Comparison & DIY Savings UI (`PLANNED`)
+
+**Goal:** Expose the Phase 2A cost forecast, shop comparison, and DIY savings engines in actionable dashboard and vehicle views.  
+**Priority items:** CC-025.  
+**Depends on:** Cycle 6 checkpoint.
+
+- [ ] Cost forecast surface with 3/6/12-month horizon toggle and explicit `unestimated` handling (never invent prices).
+- [ ] Shop comparison and shop detail view backed by real logged line items only.
+- [ ] DIY savings summary with explicit-estimate-only comparisons.
+- [ ] Responsive/accessible UI states and tests; all 6 gates green.
+
+**Exit criteria:** Forecast, comparison, and DIY savings views reconcile with local records and label real vs estimated figures honestly; all 6 gates pass; checkpoint recorded.
+
+### Cycle 8 — Vehicle Mods, Phase 2A E2E & Hardening QA Gate (`PLANNED`)
+
+**Goal:** Complete the local-first Phase 2A surface area, prove it with end-to-end coverage, and sign off Phase 2A.  
+**Priority items:** CC-026.  
+**Depends on:** Cycle 7 checkpoint.
+
+- [ ] Vehicle Mods UI with status/category/date/shop wiring and attachment support (`vehicle_mod` entity type).
+- [ ] Extend Playwright E2E for Phase 2A parts/shops/mods/forecast/comparison/DIY flows across mobile, tablet, and desktop.
+- [ ] Phase 2A hardening, accessibility, overflow, and zero-console/hydration checks.
+- [ ] Run all 6 gates, record verbatim evidence, and write the Phase 2A checkpoint.
+
+**Exit criteria:** All Phase 2A cycles `DONE`; all 6 gates green including 3-viewport Playwright; Phase 2B items remain `FUTURE / OPTIONAL`; checkpoint recorded.
+
+## Phase 2B / Future / Optional (Out of Scope)
+
+**Status of all items below: `P3 / FUTURE / OPTIONAL` — not started, not implemented, and explicitly outside Phase 1 MVP and Phase 2A (Cycles 0–8).**
+
+These items are recorded for architectural awareness only. **Do not implement them, add their dependencies, create active UI toggles for them, or require network access for them during Cycles 0–8.**
 
 | Item | Priority | Guardrails for Phase 1 |
 |---|---|---|
@@ -151,7 +213,8 @@ These items are recorded for architectural awareness only. **Do not implement th
 
 ## Sequencing Notes
 
-- Cycle 1 starts only after Cycle 0 reaches `DONE` at checkpoint, so feature work builds on reviewed contract files. (Cycle 0 is `DONE` at `d74d494`; Cycle 1 is `DONE` at `e1872fa`; Cycle 2 is `DONE` at `5021e4d`; Cycle 3 is `DONE` at `33e03b6`; Cycle 4 is `DONE` at `e581c52`.) **All Phase 1 MVP cycles (0–4) are `DONE` — Phase 1 MVP is COMPLETE.**
+- Cycle 1 starts only after Cycle 0 reaches `DONE` at checkpoint, so feature work builds on reviewed contract files. (Cycle 0 is `DONE` at `d74d494`; Cycle 1 is `DONE` at `e1872fa`; Cycle 2 is `DONE` at `5021e4d`; Cycle 3 is `DONE` at `33e03b6`; Cycle 4 is `DONE` at `e581c52`; Cycle 5 is `DONE` at `eae25aa`.) **All Phase 1 MVP cycles (0–4) are `DONE` — Phase 1 MVP is COMPLETE. Phase 2A is `IN PROGRESS` with Cycle 5 `DONE` and Cycles 6–8 `PLANNED`.**
 - Cycle 2 builds on Cycle 1 repositories and calculators; Cycle 3 builds on Cycle 2 data flows; Cycle 4 verifies everything delivered in Cycles 0–3.
-- Phase 2 work is not scheduled; any Phase 2 scope (Supabase sync behind `src/lib/repositories/*`, push notifications, optional OCR) remains `P3 / FUTURE / OPTIONAL` and starts only after explicit user acceptance of Phase 1 and a new Lead-approved plan.
+- Cycle 5 establishes the Phase 2A schema/repository/engine foundation; Cycle 6 adds Parts Shelf & Shop Directory UI; Cycle 7 surfaces forecast/comparison/DIY savings; Cycle 8 adds Vehicle Mods UI, Phase 2A E2E coverage, and the Phase 2A QA checkpoint.
+- Phase 2B work (Supabase sync behind `src/lib/repositories/*`, push notifications, optional OCR) is **not scheduled** and remains `P3 / FUTURE / OPTIONAL`; it starts only after explicit user acceptance and a new Lead-approved plan.
 - Any scope, priority, contract, or dependency change is approved by the Active Lead and reflected in `.agents/roadmap.md` at the next checkpoint.
