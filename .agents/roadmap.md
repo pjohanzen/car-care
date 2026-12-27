@@ -1,8 +1,8 @@
 # Car Care — Roadmap (Phase 1 MVP + Phase 2A)
 
 **Product:** Offline-first vehicle maintenance, fuel, and renewal tracker  
-**Scope:** Phase 1 MVP (Cycles 0–4) — **COMPLETE**; Phase 2A local-first expansion (Cycles 5–8) — **IN PROGRESS**  
-**Current cycle:** Cycle 8 — Full Phase 2A E2E, Responsive Polish & Checkpoint (Phase 2A — Cycles 5–7 `DONE`; Cycle 8 `PLANNED`; Phase 2B Supabase/push/OCR remains `FUTURE / OPTIONAL`)  
+**Scope:** Phase 1 MVP (Cycles 0–4) — **COMPLETE**; Phase 2A local-first expansion (Cycles 5–8) — **COMPLETE**  
+**Current cycle:** Phase 2A Complete (Cycles 0–8 `DONE`); Cycle 8 closed at `e32856f`; Phase 2B Supabase/push/OCR remains `P3 / FUTURE / OPTIONAL`  
 **Last updated:** 2026-12-27  
 **Governing directive:** [orchestration-prompt.md](orchestration-prompt.md)
 
@@ -141,8 +141,9 @@
 
 **Checkpoint:** `DONE` 2026-12-25 — code commit `e581c52` (`test(cycle-4): add Playwright E2E suite covering full offline lifecycle, backup round-trip, print passport & 3 viewports`), which adds `tests/e2e/car-care.spec.ts` (2 acceptance tests executed across `mobile` 390x844, `tablet` 768x1024, and `desktop` 1440x900 = 6 E2E runs). Worker C QA gate green on all 5 gates: `tsc` exit 0 (no output); `lint` exit 0 (zero findings); `vitest` 11 files / 239 tests; `build` exit 0 (10 routes); `playwright` `6 passed (16.5s)` with zero console errors, zero `pageerror`s, zero hydration warnings, zero horizontal overflow across all 9 checked routes per viewport, skip-link/main-landmark/keyboard checks, and PWA manifest + icons + `/sw.js` + active service worker verified. **Phase 1 MVP (Cycles 0–4) is COMPLETE.** Playwright stress run (`--repeat-each=2`) passed `12 passed (27.9s)`. No open release-blocking findings (see `.agents/progress.md`).
 
-## Phase 2A — Local-First Expansion (Cycles 5–8)
+## Phase 2A — Local-First Expansion (Cycles 5–8) — COMPLETE
 
+**Status:** **COMPLETE** — Cycles 5–8 all `DONE` (Cycle 8 closed at `e32856f`); Phase 2A QA-verified across all 6 gates and 3 viewports.
 **Scope:** Additive offline-first data layer, domain engines, and local UI surfaces for parts inventory, shops, vehicle mods, cost forecasting, shop comparison, and DIY savings. No network dependency, no auth, and no new external services.
 
 ### Cycle 5 — Phase 2A: Schema, Repositories & Domain Engines (`DONE`)
@@ -190,18 +191,20 @@
 
 **Checkpoint:** `DONE` 2026-12-27 — code commit `44c19b6` (`feat(cycle-7): add 3/6/12-month Cost Forecast UI, Vehicle Mods log, DIY Savings card & Dashboard Mods toggle`). Worker C QA gate green on all 6 gates: `typecheck` exit `0`; `lint` exit `0`; `vitest` 14 files / 284 tests; `build` exit `0` (13 routes including static `/forecast`); `playwright` `6 passed (49.0s)` across `mobile`/`tablet`/`desktop` with zero console/hydration errors; architecture grep empty; `node --check public/sw.js` exit `0` (cache `car-care-shell-v3` including `/forecast`); `git grep -n '<user-home>/'` empty. Code commit staged only `src/**` and `public/sw.js` (10 files changed, 2970 insertions, 11 deletions); `.agents/*` committed separately (see `.agents/progress.md`).
 
-### Cycle 8 — Full Phase 2A E2E, Responsive Polish & Checkpoint (`PLANNED`)
+### Cycle 8 — Full Phase 2A E2E, Responsive Polish & Checkpoint (`DONE`)
 
 **Goal:** Complete the local-first Phase 2A surface area, prove it with end-to-end coverage, and sign off Phase 2A.  
 **Priority items:** CC-026.  
 **Depends on:** Cycle 7 checkpoint.
 
-- [ ] Vehicle Mods UI with status/category/date/shop wiring and attachment support (`vehicle_mod` entity type).
-- [ ] Extend Playwright E2E for Phase 2A parts/shops/mods/forecast/comparison/DIY flows across mobile, tablet, and desktop.
-- [ ] Phase 2A hardening, accessibility, overflow, and zero-console/hydration checks.
-- [ ] Run all 6 gates, record verbatim evidence, and write the Phase 2A checkpoint.
+- [x] Vehicle Mods UI with status/category/date/shop wiring and attachment support (`vehicle_mod` entity type).
+- [x] Extend Playwright E2E for Phase 2A parts/shops/mods/forecast/comparison/DIY flows across mobile, tablet, and desktop.
+- [x] Phase 2A hardening, accessibility, overflow, and zero-console/hydration checks.
+- [x] Run all 6 gates, record verbatim evidence, and write the Phase 2A checkpoint.
 
 **Exit criteria:** All Phase 2A cycles `DONE`; all 6 gates green including 3-viewport Playwright; Phase 2B items remain `FUTURE / OPTIONAL`; checkpoint recorded.
+
+**Checkpoint:** `DONE` 2026-12-27 — code commit `e32856f` (`test(cycle-8): add 3-viewport Phase 2A Playwright E2E suite and update README`), which adds `tests/e2e/phase2a.spec.ts` (2 Phase 2A acceptance tests executed across `mobile` 390x844, `tablet` 768x1024, and `desktop` 1440x900 = 12/12 total Playwright runs with the existing Phase 1 suite) and updates `README.md`. Worker C QA gate green on all 6 gates: `typecheck` exit `0` (no output); `lint` exit `0`; `vitest` 14 files / 284 tests; `build` exit `0` (13 routes, 12 static pages); `playwright` `12 passed (48.6s)` across `mobile` 4/4, `tablet` 4/4, `desktop` 4/4 with zero console/page/hydration errors; `git grep -n '<user-home>/'` empty (exit `1`); UI Dexie/DB boundary grep empty (exit `1`); `node --check public/sw.js` exit `0`. **Phase 2A (Cycles 5–8) is COMPLETE.** Phase 2B (Supabase auth/cloud sync, push notifications, optional OCR) remains `P3 / FUTURE / OPTIONAL` (see `.agents/progress.md`).
 
 ## Phase 2B / Future / Optional (Out of Scope)
 
@@ -217,7 +220,7 @@ These items are recorded for architectural awareness only. **Do not implement th
 
 ## Sequencing Notes
 
-- Cycle 1 starts only after Cycle 0 reaches `DONE` at checkpoint, so feature work builds on reviewed contract files. (Cycle 0 is `DONE` at `d74d494`; Cycle 1 is `DONE` at `e1872fa`; Cycle 2 is `DONE` at `5021e4d`; Cycle 3 is `DONE` at `33e03b6`; Cycle 4 is `DONE` at `e581c52`; Cycle 5 is `DONE` at `eae25aa`; Cycle 6 is `DONE` at `228f9ea`; Cycle 7 is `DONE` at `44c19b6`.) **All Phase 1 MVP cycles (0–4) are `DONE` — Phase 1 MVP is COMPLETE. Phase 2A is `IN PROGRESS` with Cycles 5–7 `DONE` and Cycle 8 `PLANNED`.**
+- Cycle 1 starts only after Cycle 0 reaches `DONE` at checkpoint, so feature work builds on reviewed contract files. (Cycle 0 is `DONE` at `d74d494`; Cycle 1 is `DONE` at `e1872fa`; Cycle 2 is `DONE` at `5021e4d`; Cycle 3 is `DONE` at `33e03b6`; Cycle 4 is `DONE` at `e581c52`; Cycle 5 is `DONE` at `eae25aa`; Cycle 6 is `DONE` at `228f9ea`; Cycle 7 is `DONE` at `44c19b6`; Cycle 8 is `DONE` at `e32856f`.) **All Phase 1 MVP cycles (0–4) are `DONE` — Phase 1 MVP is COMPLETE. Phase 2A (Cycles 5–8) is COMPLETE and QA-verified across all 6 gates and 3 viewports.**
 - Cycle 2 builds on Cycle 1 repositories and calculators; Cycle 3 builds on Cycle 2 data flows; Cycle 4 verifies everything delivered in Cycles 0–3.
 - Cycle 5 establishes the Phase 2A schema/repository/engine foundation; Cycle 6 adds Parts Shelf & Shop Directory UI; Cycle 7 surfaces forecast/comparison/DIY savings; Cycle 8 adds Vehicle Mods UI, Phase 2A E2E coverage, and the Phase 2A QA checkpoint.
 - Phase 2B work (Supabase sync behind `src/lib/repositories/*`, push notifications, optional OCR) is **not scheduled** and remains `P3 / FUTURE / OPTIONAL`; it starts only after explicit user acceptance and a new Lead-approved plan.

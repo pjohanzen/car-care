@@ -1,12 +1,13 @@
 # Car Care — Progress Log
 
 **Project:** Car Care — Phase 1 MVP + Phase 2A  
-**Maintained by:** Designated governance writer (Cycle 7 checkpoint: Worker C; original author: Worker B)  
+**Maintained by:** Designated governance writer (Cycle 8 checkpoint: Worker C; original author: Worker B)  
 **Last updated:** 2026-12-27  
 **Active Lead:** Gemini Neon High  
 **Standby Lead:** Opus 5.5 High  
 **Phase 1 MVP (Cycles 0–4):** **COMPLETE** — all cycles `DONE`  
-**Phase 2A (Cycles 5–8):** **IN PROGRESS** — Cycles 5–7 `DONE`; Cycle 8 `PLANNED`
+**Phase 2A (Cycles 5–8):** **COMPLETE** — all cycles `DONE`; Cycle 8 closed at `e32856f`  
+**Phase 2B (Supabase auth/cloud sync, push notifications, optional OCR):** `P3 / FUTURE / OPTIONAL`
 
 ## Cycle Index
 
@@ -20,7 +21,7 @@
 | 5 | Phase 2A: Schema, Repositories & Domain Engines | `DONE` | 2026-12-27 | 2026-12-27 | `eae25aa` |
 | 6 | Parts Shelf & Shop Directory UI | `DONE` | 2026-12-27 | 2026-12-27 | `228f9ea` |
 | 7 | Cost Forecast, Shop Comparison & DIY Savings UI | `DONE` | 2026-12-27 | 2026-12-27 | `44c19b6` |
-| 8 | Full Phase 2A E2E, Responsive Polish & Checkpoint | `PLANNED` | — | — | — |
+| 8 | Full Phase 2A E2E, Responsive Polish & Checkpoint | `DONE` | 2026-12-27 | 2026-12-27 | `e32856f` |
 
 **Status values:** `PLANNED`, `IN_PROGRESS`, `BLOCKED`, `DONE`. A cycle is marked `DONE` only after Lead review, Worker C QA gate, and checkpoint.
 
@@ -1129,6 +1130,202 @@ GREP_USERS_EXIT=1
 - **Minor watch items carried forward:** `next dev` can create root `AGENTS.md`/rewrite `next-env.d.ts` (do not commit `AGENTS.md`); `universal_multi_agent_orchestration_prompt.md` remains untracked; offline browser console noise under manual offline toggle remains a non-blocking watch item.
 - **Phase 2B backlog (not started):** Supabase auth/cloud sync, push notifications, and optional OCR receipt scanning remain `P3 / FUTURE / OPTIONAL`.
 
+## Cycle 8 — Full Phase 2A E2E, Responsive Polish & Checkpoint
+
+- **Status:** `DONE`
+- **Date started:** 2026-12-27
+- **Date completed:** 2026-12-27
+- **Last green commit:** `e32856f` (`test(cycle-8): add 3-viewport Phase 2A Playwright E2E suite and update README`)
+- **Active Lead:** Gemini Neon High
+- **Standby Lead:** Opus 5.5 High
+- **Worker model:** DeepSeek V4 Flash 1214 High (`opencode-go/deepseek-v4.1-flash`, `variant: high` via OpenCode)
+- **Goal:** Complete the local-first Phase 2A surface area, prove it with end-to-end coverage, and sign off Phase 2A.
+- **Dependencies:** Green Cycle 7 checkpoint (`44c19b6`).
+
+### Cycle Assignment
+
+- **Worker C — QA / Testing / Verification:** Author Phase 2A Playwright E2E spec (`tests/e2e/phase2a.spec.ts`), update `README.md` for the Phase 2A surfaces, run all 6 gates, record verbatim evidence, and write the Cycle 8 / Phase 2A checkpoint. Strictly read-only on `src/**`, `public/**`, `package.json`, `playwright.config.ts`, and `universal_multi_agent_orchestration_prompt.md`.
+- **Worker A / Worker B:** Phase 2A surfaces (Parts Shelf, Shop Directory/shop comparison, Cost Forecast, DIY Savings, Vehicle Mods) were delivered and reviewed in Cycles 5–7; no application defects found and no fixes requested in Cycle 8.
+
+### Completed Deliverables
+
+| ID | Deliverable / Path | Owner | Status | Notes |
+|---|---|---|---|---|
+| C8-01 | Phase 2A Playwright E2E suite (`tests/e2e/phase2a.spec.ts`) | Worker C | `DONE` | 2 acceptance tests across `mobile` 390×844, `tablet` 768×1024, `desktop` 1440×900: Test 1 — full Phase 2A lifecycle (Parts Shelf stock/low-stock/atomic deduction, Shop Directory + price comparison, bundled PMS shop/DIY visit + DIY savings, 3/6/12-month Cost Forecast with explicit `unestimated` handling + inline estimates, Vehicle Mods, Dashboard DIY Savings card + Mods toggle, v2 backup round-trip and legacy v1 import); Test 2 — Phase 2A responsive/overflow/accessibility/service-worker smoke across viewports. Strict runtime guards fail on any `console.error`, uncaught `pageerror`, or React hydration warning. |
+| C8-02 | README update (`README.md`) | Worker C | `DONE` | Documents Phase 2A features (DIY Parts Shelf, Shop & Mechanic Directory + price comparison, Upcoming Cost Forecast 3/6/12 months, Mods/Upgrades log + DIY Savings tracker), schema v2 with 12 Dexie tables, new domain engines (cost forecast, shop comparison, DIY savings), backup Schema v2 + legacy v1 import compatibility, updated routes/tree, and Phase 2B roadmap items explicitly marked Planned / Future. |
+| C8-03 | Cycle 8 QA gate execution, evidence, and Phase 2A sign-off | Worker C | `DONE` | All 6 gates green across all 3 viewports; code commit `e32856f` stages only `tests/e2e/phase2a.spec.ts` and `README.md` (2 files changed, 1248 insertions, 11 deletions); checkpoint recorded in `.agents/roadmap.md`, `.agents/progress.md`, and `.agents/handoff.md`. |
+
+### Verification Table — Cycle 8 QA Gate (All 6 Gates)
+
+**Gate owner:** Worker C  
+**Status:** `PASS` for `typecheck`, `lint`, `vitest`, `build`, `playwright` (12/12 across 3 viewports), and `git grep '<user-home>/'` (zero matches), plus architecture/SW/hygiene checks.
+
+| Gate | Actual Command Used | Pass Condition | Status | Verbatim Evidence / Result |
+|---|---|---|---|---|
+| `typecheck` | `npm run typecheck` (`tsc --noEmit`) | Zero TypeScript errors under strict configuration. | `PASS` | `> car-care@0.1.0 typecheck` / `> tsc --noEmit`; no diagnostics; `TYPECHECK_EXIT=0`. |
+| `lint` | `npm run lint` (`eslint .`) | Zero lint errors and zero warnings. | `PASS` | `> car-care@0.1.0 lint` / `> eslint .`; zero findings; `LINT_EXIT=0`. |
+| `vitest` | `npm run test` (`vitest run`) | Full unit suite executes and passes (14 files, 284 tests). | `PASS` | `RUN  v5.1.2 <repo-root>`; `Test Files  14 passed (14)`; `Tests  284 passed (284)`; `Start at  15:58:37`; `Duration  6.57s (environment 80%, tests 10%, import 8%, transform 1%, worker 1%)`; `TEST_EXIT=0`. |
+| `build` | `npm run build` (`next build`) | Next.js production build completes successfully with all 13 routes. | `PASS` | Next.js `16.5.3 (Turbopack)`; `✓ Running next.config.ts took 130ms`; `✓ Compiled successfully in 642ms`; `Finished TypeScript in 2.8s`; `✓ Generating static pages using 5 workers (12/12) in 454ms`; routes `/`, `/_not-found`, `/forecast`, `/fuel`, `/garage`, `/maintenance`, `/parts`, `/renewals`, `/service`, `/settings`, `/shops` static (`○`), `/vehicles/[id]` and `/vehicles/[id]/passport` dynamic (`ƒ`); `BUILD_EXIT=0`. |
+| `playwright` | `npm run test:e2e` (`playwright test`; 3 projects `mobile` 390×844, `tablet` 768×1024, `desktop` 1440×900; production webServer `127.0.0.1:3100`) | All E2E tests pass on all 3 viewport projects with zero console/page/hydration errors. | `PASS` | `Running 12 tests using 3 workers`; 12 passed across `tests/e2e/car-care.spec.ts` and `tests/e2e/phase2a.spec.ts`; `12 passed (48.6s)`; `E2E_EXIT=0`. Per-viewport: `mobile` (390×844) 4/4, `tablet` (768×1024) 4/4, `desktop` (1440×900) 4/4. Zero console errors, zero `pageerror`s, zero hydration warnings. |
+| `path-hygiene` | `git grep -n '<user-home>/'` (working tree + post-commit check) | Zero matches in tracked files. | `PASS` | No output; `GREP_USERS_EXIT=1` (zero matches); `.agents/*` sanitized with `<repo-root>`. |
+
+**Verbatim gate outputs (Cycle 8):**
+
+```text
+$ npm run typecheck
+
+> car-care@0.1.0 typecheck
+> tsc --noEmit
+
+TYPECHECK_EXIT=0
+```
+
+```text
+$ npm run lint
+
+> car-care@0.1.0 lint
+> eslint .
+
+LINT_EXIT=0
+```
+
+```text
+$ npm run test
+
+> car-care@0.1.0 test
+> vitest run
+
+
+ RUN  v5.1.2 <repo-root>
+
+
+ Test Files  14 passed (14)
+      Tests  284 passed (284)
+   Start at  15:58:37
+   Duration  6.57s (environment 80%, tests 10%, import 8%, transform 1%, worker 1%)
+
+Environment  jsdom was created 14 times · 19.47s total, 80% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+TEST_EXIT=0
+```
+
+```text
+$ npm run build
+
+> car-care@0.1.0 build
+> next build
+
+▲ Next.js 16.5.3 (Turbopack)
+✓ Running next.config.ts took 130ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 642ms
+  Running TypeScript ...
+  Finished TypeScript in 2.8s ...
+  Collecting page data using 5 workers ...
+  Generating static pages using 5 workers (0/12) ...
+  Generating static pages using 5 workers (3/12) 
+  Generating static pages using 5 workers (6/12) 
+  Generating static pages using 5 workers (9/12) 
+✓ Generating static pages using 5 workers (12/12) in 454ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /forecast
+├ ○ /fuel
+├ ○ /garage
+├ ○ /maintenance
+├ ○ /parts
+├ ○ /renewals
+├ ○ /service
+├ ○ /settings
+├ ○ /shops
+├ ƒ /vehicles/[id]
+└ ƒ /vehicles/[id]/passport
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+BUILD_EXIT=0
+```
+
+```text
+$ npm run test:e2e
+
+> car-care@0.1.0 test:e2e
+> playwright test
+
+[WebServer] (node:45867) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 12 tests using 3 workers
+
+  ✓   2 [mobile] › tests/e2e/car-care.spec.ts:838:3 › Car Care — Phase 1 MVP acceptance › Test 2 — responsive layout, overflow, accessibility & PWA smoke across viewports (6.2s)
+  ✓   4 [mobile] › tests/e2e/phase2a.spec.ts:1034:3 › Car Care — Phase 2A acceptance › Test 2 — Phase 2A responsive layout, overflow, accessibility & SW smoke across viewports (6.3s)
+  ✓   1 [mobile] › tests/e2e/car-care.spec.ts:153:3 › Car Care — Phase 1 MVP acceptance › Test 1 — full offline-first lifecycle, reload persistence, backup round-trip, dashboard & print passport (12.8s)
+  ✓   3 [mobile] › tests/e2e/phase2a.spec.ts:224:3 › Car Care — Phase 2A acceptance › Test 1 — full Phase 2A lifecycle, DIY savings, forecast, mods, v2 round-trip & v1 import (14.0s)
+  ✓   5 [tablet] › tests/e2e/car-care.spec.ts:838:3 › Car Care — Phase 1 MVP acceptance › Test 2 — responsive layout, overflow, accessibility & PWA smoke across viewports (4.9s)
+  ✓   8 [tablet] › tests/e2e/phase2a.spec.ts:1034:3 › Car Care — Phase 2A acceptance › Test 2 — Phase 2A responsive layout, overflow, accessibility & SW smoke across viewports (6.5s)
+  ✓   6 [tablet] › tests/e2e/car-care.spec.ts:153:3 › Car Care — Phase 1 MVP acceptance › Test 1 — full offline-first lifecycle, reload persistence, backup round-trip, dashboard & print passport (12.5s)
+  ✓   7 [tablet] › tests/e2e/phase2a.spec.ts:224:3 › Car Care — Phase 2A acceptance › Test 1 — full Phase 2A lifecycle, DIY savings, forecast, mods, v2 round-trip & v1 import (14.5s)
+  ✓  10 [desktop] › tests/e2e/car-care.spec.ts:838:3 › Car Care — Phase 1 MVP acceptance › Test 2 — responsive layout, overflow, accessibility & PWA smoke across viewports (5.9s)
+  ✓  12 [desktop] › tests/e2e/phase2a.spec.ts:1034:3 › Car Care — Phase 2A acceptance › Test 2 — Phase 2A responsive layout, overflow, accessibility & SW smoke across viewports (8.0s)
+  ✓   9 [desktop] › tests/e2e/car-care.spec.ts:153:3 › Car Care — Phase 1 MVP acceptance › Test 1 — full offline-first lifecycle, reload persistence, backup round-trip, dashboard & print passport (16.2s)
+  ✓  11 [desktop] › tests/e2e/phase2a.spec.ts:224:3 › Car Care — Phase 2A acceptance › Test 1 — full Phase 2A lifecycle, DIY savings, forecast, mods, v2 round-trip & v1 import (13.3s)
+
+  12 passed (48.6s)
+E2E_EXIT=0
+```
+
+```text
+$ git grep -n '<user-home>/'
+(no output)
+GREP_USERS_EXIT=1
+```
+
+**Architecture & Hygiene Checks — Cycle 8 (Worker C):**
+
+| Check | Command / Method | Result |
+|---|---|---|
+| Zero UI/hook direct Dexie or DB imports | `grep -rn "dexie\|@/lib/db" src/app src/components src/hooks` | `PASS` — no matches (`UI_DEXIE_GREP_EXIT=1`, output empty). |
+| Service worker syntax valid | `node --check public/sw.js` | `PASS` — `SW_CHECK_EXIT=0`. |
+| No local absolute paths in tracked files | `git grep -n '<user-home>/'` | `PASS` — zero matches (`GREP_USERS_EXIT=1`); `.agents/*` sanitized with `<repo-root>`. |
+| No stray root `AGENTS.md` or temp files | `ls -A` + `git status --short` | `PASS` — none present. Root build artifacts `.DS_Store`, `.next/`, `playwright-report/`, `test-results/`, `tsconfig.tsbuildinfo`, `node_modules/` are gitignored. |
+| Reference prompt doc untouched | `git status --short` | `PASS` — `universal_multi_agent_orchestration_prompt.md` remains untracked and unmodified. |
+| Commit scope | `git add tests/e2e/phase2a.spec.ts README.md`; `git status --short`; `git show --stat` | `PASS` — code commit `e32856f` stages only `tests/e2e/phase2a.spec.ts` and `README.md` (2 files changed, 1248 insertions, 11 deletions); `.agents/` committed separately; reference prompt excluded; `src/**`, `public/**`, `package.json`, `playwright.config.ts` untouched in Cycle 8. |
+| `next-env.d.ts` clean after build | `git diff -- next-env.d.ts` | `PASS` — empty diff. |
+
+**QA gate notes:**
+
+- No application defect was found; Worker C made no edits to `src/**`, `public/**`, `package.json`, `playwright.config.ts`, or `universal_multi_agent_orchestration_prompt.md`.
+- Cycle 8 added the Phase 2A E2E suite (`tests/e2e/phase2a.spec.ts`, 2 tests × 3 viewports = 6 Phase 2A runs) on top of the existing Phase 1 suite (2 tests × 3 viewports = 6 runs), for a total of 12/12 Playwright tests passing across `mobile`, `tablet`, and `desktop`; Vitest remains 14 files / 284 tests.
+- Code commit `e32856f` contents: `tests/e2e/phase2a.spec.ts` (1230 insertions) and `README.md` (29 lines changed: 18 insertions, 11 deletions).
+- Playwright artifacts (`playwright-report/`, `test-results/`) are gitignored and were not committed; the webServer on `127.0.0.1:3100` shut down cleanly.
+- Cycle 8 checkpoint commits `.agents/*` separately from the code commit; no `git push` performed (commits remain local on `main` for owner review).
+
+### Review and QA Checklist
+
+- [x] Lead review of Cycle 8 deliverables (`tests/e2e/phase2a.spec.ts` and `README.md`) against the cycle brief — Approved by Active Lead.
+- [x] Worker C executes and records all 6 gates (`typecheck`, `lint`, `vitest`, `build`, `playwright`, hygiene/architecture checks) with verbatim evidence; all pass.
+- [x] Playwright `12 passed (48.6s)` across `mobile` (4/4), `tablet` (4/4), `desktop` (4/4) with zero console/page/hydration errors.
+- [x] Confirm all 13 routes build cleanly (11 static + 2 dynamic; 12 static pages generated).
+- [x] Confirm zero `dexie`/`@/lib/db` imports in `src/app`, `src/components`, and `src/hooks`; `node --check public/sw.js` exit `0`.
+- [x] Confirm zero `<user-home>/` matches in tracked files and `.agents/*`.
+- [x] Confirm no root `AGENTS.md`/stray temp files; `universal_multi_agent_orchestration_prompt.md` untouched and untracked; `next-env.d.ts` clean after build.
+- [x] Record Cycle 8 code commit `e32856f`; stage only `tests/e2e/phase2a.spec.ts` and `README.md`; mark Cycle 8 `DONE` and Phase 2A (Cycles 5–8) `COMPLETE` in `.agents/roadmap.md`, `.agents/progress.md`, and `.agents/handoff.md`.
+- [x] Keep Phase 2B Supabase/push/OCR explicitly `P3 / FUTURE / OPTIONAL`.
+
+### Open Risks and Notes
+
+- **No blocking Cycle 8 risks.** All 6 gates and all 3 viewport projects are green at `e32856f`. **Phase 2A (Cycles 5–8) is COMPLETE.**
+- **Phase 2B scope remains untouched:** Supabase auth/cloud sync (behind `src/lib/repositories/*` interfaces only), push notifications, and optional OCR receipt scanning remain `P3 / FUTURE / OPTIONAL`, not implemented, and not scheduled.
+- **Minor watch items carried forward:** `next dev` can create root `AGENTS.md`/rewrite `next-env.d.ts` (do not commit `AGENTS.md`); `universal_multi_agent_orchestration_prompt.md` remains untracked; offline browser console noise under manual offline toggle remains a non-blocking watch item.
+- **No `git push` performed:** Cycle 8 code commit `e32856f` and the `.agents/` checkpoint commit stay local on `main` for owner review.
+
 ## Later Cycles
 
-Cycle 0 — Bootstrap & Contracts is `DONE` at `d74d494`. Cycle 1 — Data Engine & Core Garage is `DONE` at `e1872fa`. Cycle 2 — Bundled PMS, Fuel & Renewals is `DONE` at `5021e4d`. Cycle 3 — Dashboard, Service Passport PDF & PWA is `DONE` at `33e03b6`. Cycle 4 — Hardening, Accessibility & Final QA Gate is `DONE` at `e581c52`. Cycle 5 — Phase 2A: Schema, Repositories & Domain Engines is `DONE` at `eae25aa`. Cycle 6 — Parts Shelf & Shop Directory UI is `DONE` at `228f9ea`. Cycle 7 — Cost Forecast, Shop Comparison & DIY Savings UI is `DONE` at `44c19b6`. **All Phase 1 MVP cycles (0–4) are `DONE` — Phase 1 MVP is COMPLETE and QA-verified across all 5 gates and 3 viewports. Phase 2A is `IN PROGRESS` with Cycles 5–7 `DONE` and Cycle 8 `PLANNED`.** Phase 2B items (Supabase sync, push notifications, optional OCR) remain `P3 / FUTURE / OPTIONAL`. See [roadmap.md](roadmap.md) for scope and [handoff.md](handoff.md) for the next exact action.
+Cycle 0 — Bootstrap & Contracts is `DONE` at `d74d494`. Cycle 1 — Data Engine & Core Garage is `DONE` at `e1872fa`. Cycle 2 — Bundled PMS, Fuel & Renewals is `DONE` at `5021e4d`. Cycle 3 — Dashboard, Service Passport PDF & PWA is `DONE` at `33e03b6`. Cycle 4 — Hardening, Accessibility & Final QA Gate is `DONE` at `e581c52`. Cycle 5 — Phase 2A: Schema, Repositories & Domain Engines is `DONE` at `eae25aa`. Cycle 6 — Parts Shelf & Shop Directory UI is `DONE` at `228f9ea`. Cycle 7 — Cost Forecast, Shop Comparison & DIY Savings UI is `DONE` at `44c19b6`. Cycle 8 — Full Phase 2A E2E, Responsive Polish & Checkpoint is `DONE` at `e32856f`. **All Phase 1 MVP cycles (0–4) are `DONE` — Phase 1 MVP is COMPLETE and QA-verified across all 5 gates and 3 viewports. All Phase 2A cycles (5–8) are `DONE` — Phase 2A is COMPLETE and QA-verified across all 6 gates and 3 viewports (12/12 Playwright E2E, 284/284 Vitest).** Phase 2B items (Supabase sync, push notifications, optional OCR) remain `P3 / FUTURE / OPTIONAL`. See [roadmap.md](roadmap.md) for scope and [handoff.md](handoff.md) for the next exact action.
