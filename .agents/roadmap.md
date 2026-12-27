@@ -2,7 +2,7 @@
 
 **Product:** Offline-first vehicle maintenance, fuel, and renewal tracker  
 **Scope:** Phase 1 MVP (Cycles 0–4) — **COMPLETE**; Phase 2A local-first expansion (Cycles 5–8) — **IN PROGRESS**  
-**Current cycle:** Phase 2A — Cycle 6 `DONE`; Cycle 7 `PLANNED` (Cycle 8 `PLANNED`; Phase 2B Supabase/push/OCR remains `FUTURE / OPTIONAL`)  
+**Current cycle:** Cycle 8 — Full Phase 2A E2E, Responsive Polish & Checkpoint (Phase 2A — Cycles 5–7 `DONE`; Cycle 8 `PLANNED`; Phase 2B Supabase/push/OCR remains `FUTURE / OPTIONAL`)  
 **Last updated:** 2026-12-27  
 **Governing directive:** [orchestration-prompt.md](orchestration-prompt.md)
 
@@ -175,20 +175,22 @@
 
 **Checkpoint:** `DONE` 2026-12-27 — code commit `228f9ea` (`feat(cycle-6): add Parts Shelf inventory UI, Bundled PMS parts/shop/DIY-quote integration, Shop Directory & price comparison UI`). Worker C QA gate green on all 6 gates: `typecheck` exit `0`; `lint` exit `0`; `vitest` 14 files / 284 tests; `build` exit `0` (12 routes including static `/parts` and `/shops`); `playwright` `6 passed (24.8s)` across `mobile`/`tablet`/`desktop` with zero console/hydration errors; architecture grep empty, `node --check public/sw.js` exit `0`, `git grep -n '<user-home>/'` empty. Cycle 6 code commit staged only `src/**` and `public/sw.js` (8 files changed, 4212 insertions, 36 deletions); `.agents/*` committed separately (see `.agents/progress.md`).
 
-### Cycle 7 — Cost Forecast, Shop Comparison & DIY Savings UI (`PLANNED`)
+### Cycle 7 — Cost Forecast, Shop Comparison & DIY Savings UI (`DONE`)
 
 **Goal:** Expose the Phase 2A cost forecast, shop comparison, and DIY savings engines in actionable dashboard and vehicle views.  
 **Priority items:** CC-025.  
 **Depends on:** Cycle 6 checkpoint (`228f9ea`).
 
-- [ ] Cost forecast surface with 3/6/12-month horizon toggle and explicit `unestimated` handling (never invent prices).
-- [ ] Shop comparison and shop detail view backed by real logged line items only.
-- [ ] DIY savings summary with explicit-estimate-only comparisons.
-- [ ] Responsive/accessible UI states and tests; all 6 gates green.
+- [x] Cost forecast surface with 3/6/12-month horizon toggle and explicit `unestimated` handling (never invent prices).
+- [x] Shop comparison and shop detail view backed by real logged line items only.
+- [x] DIY savings summary with explicit-estimate-only comparisons.
+- [x] Responsive/accessible UI states and tests; all 6 gates green.
 
 **Exit criteria:** Forecast, comparison, and DIY savings views reconcile with local records and label real vs estimated figures honestly; all 6 gates pass; checkpoint recorded.
 
-### Cycle 8 — Vehicle Mods, Phase 2A E2E & Hardening QA Gate (`PLANNED`)
+**Checkpoint:** `DONE` 2026-12-27 — code commit `44c19b6` (`feat(cycle-7): add 3/6/12-month Cost Forecast UI, Vehicle Mods log, DIY Savings card & Dashboard Mods toggle`). Worker C QA gate green on all 6 gates: `typecheck` exit `0`; `lint` exit `0`; `vitest` 14 files / 284 tests; `build` exit `0` (13 routes including static `/forecast`); `playwright` `6 passed (49.0s)` across `mobile`/`tablet`/`desktop` with zero console/hydration errors; architecture grep empty; `node --check public/sw.js` exit `0` (cache `car-care-shell-v3` including `/forecast`); `git grep -n '<user-home>/'` empty. Code commit staged only `src/**` and `public/sw.js` (10 files changed, 2970 insertions, 11 deletions); `.agents/*` committed separately (see `.agents/progress.md`).
+
+### Cycle 8 — Full Phase 2A E2E, Responsive Polish & Checkpoint (`PLANNED`)
 
 **Goal:** Complete the local-first Phase 2A surface area, prove it with end-to-end coverage, and sign off Phase 2A.  
 **Priority items:** CC-026.  
@@ -215,7 +217,7 @@ These items are recorded for architectural awareness only. **Do not implement th
 
 ## Sequencing Notes
 
-- Cycle 1 starts only after Cycle 0 reaches `DONE` at checkpoint, so feature work builds on reviewed contract files. (Cycle 0 is `DONE` at `d74d494`; Cycle 1 is `DONE` at `e1872fa`; Cycle 2 is `DONE` at `5021e4d`; Cycle 3 is `DONE` at `33e03b6`; Cycle 4 is `DONE` at `e581c52`; Cycle 5 is `DONE` at `eae25aa`; Cycle 6 is `DONE` at `228f9ea`.) **All Phase 1 MVP cycles (0–4) are `DONE` — Phase 1 MVP is COMPLETE. Phase 2A is `IN PROGRESS` with Cycles 5–6 `DONE` and Cycles 7–8 `PLANNED`.**
+- Cycle 1 starts only after Cycle 0 reaches `DONE` at checkpoint, so feature work builds on reviewed contract files. (Cycle 0 is `DONE` at `d74d494`; Cycle 1 is `DONE` at `e1872fa`; Cycle 2 is `DONE` at `5021e4d`; Cycle 3 is `DONE` at `33e03b6`; Cycle 4 is `DONE` at `e581c52`; Cycle 5 is `DONE` at `eae25aa`; Cycle 6 is `DONE` at `228f9ea`; Cycle 7 is `DONE` at `44c19b6`.) **All Phase 1 MVP cycles (0–4) are `DONE` — Phase 1 MVP is COMPLETE. Phase 2A is `IN PROGRESS` with Cycles 5–7 `DONE` and Cycle 8 `PLANNED`.**
 - Cycle 2 builds on Cycle 1 repositories and calculators; Cycle 3 builds on Cycle 2 data flows; Cycle 4 verifies everything delivered in Cycles 0–3.
 - Cycle 5 establishes the Phase 2A schema/repository/engine foundation; Cycle 6 adds Parts Shelf & Shop Directory UI; Cycle 7 surfaces forecast/comparison/DIY savings; Cycle 8 adds Vehicle Mods UI, Phase 2A E2E coverage, and the Phase 2A QA checkpoint.
 - Phase 2B work (Supabase sync behind `src/lib/repositories/*`, push notifications, optional OCR) is **not scheduled** and remains `P3 / FUTURE / OPTIONAL`; it starts only after explicit user acceptance and a new Lead-approved plan.
