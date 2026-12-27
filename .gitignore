@@ -1,9 +1,13 @@
 # Dependencies
 node_modules/
 
-# Next.js build output
+# Next.js & build outputs
 .next/
+.turbo/
+dist/
+build/
 out/
+.dart_tool/
 
 # Testing
 coverage/
@@ -13,8 +17,19 @@ test-results/
 # TypeScript
 *.tsbuildinfo
 
-# Environment files
+# Logs
+*.log
+
+# Environment & secrets
+.env
+.env.local
 .env*.local
+.env.*.local
+!.env.example
+*.pem
+*.key
+*.p12
+service-account*.json
 
 # OS files
 .DS_Store
