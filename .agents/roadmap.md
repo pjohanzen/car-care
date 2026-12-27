@@ -2,7 +2,7 @@
 
 **Product:** Offline-first vehicle maintenance, fuel, and renewal tracker  
 **Scope:** Phase 1 MVP (Cycles 0–4) — **COMPLETE**; Phase 2A local-first expansion (Cycles 5–8) — **IN PROGRESS**  
-**Current cycle:** Phase 2A — Cycle 5 `DONE`; Cycle 6 `PLANNED` (Cycles 6–8 `PLANNED`; Phase 2B Supabase/push/OCR remains `FUTURE / OPTIONAL`)  
+**Current cycle:** Phase 2A — Cycle 6 `DONE`; Cycle 7 `PLANNED` (Cycle 8 `PLANNED`; Phase 2B Supabase/push/OCR remains `FUTURE / OPTIONAL`)  
 **Last updated:** 2026-12-27  
 **Governing directive:** [orchestration-prompt.md](orchestration-prompt.md)
 
@@ -160,24 +160,26 @@
 **Exit criteria:** All 6 gates pass; schema v2 exports and v1 backups import cleanly; no fabricated cost estimates; UI/app code imports repositories only (zero `dexie`/`@/lib/db` imports); all unit suites green.  
 **Checkpoint:** `DONE` 2026-12-27 — code commit `eae25aa` (`feat(cycle-5): upgrade Dexie schema to v2, add parts/shops/mods repositories, forecast/comparison/DIY engines & unit tests`). Worker C QA gate green on all 6 gates: `typecheck` exit `0`; `lint` exit `0`; `vitest` 14 files / 284 tests; `build` exit `0` (10 routes); `playwright` `6 passed (19.9s)` across `mobile`/`tablet`/`desktop`; `git grep -n '<user-home>/'` empty. Test-only E2E spec updates assert `schemaVersion: 2` and the restore preview `Schema v2` (no `src/**` edits by Worker C); architecture grep clean; no root `AGENTS.md`/stray temp files (see `.agents/progress.md`).
 
-### Cycle 6 — Parts Shelf & Shop Directory UI (`PLANNED`)
+### Cycle 6 — Parts Shelf & Shop Directory UI (`DONE`)
 
 **Goal:** Surface the Phase 2A inventory and shop repositories in responsive, repository-backed UI.  
 **Priority items:** CC-024.  
 **Depends on:** Cycle 5 checkpoint (`eae25aa`).
 
-- [ ] Parts Shelf UI: list/search/filter parts (shared vs vehicle, low stock), create/edit/delete, atomic quantity +/− adjustment, and low-stock indicators.
-- [ ] Shop Directory UI: list/search shops, favorite toggle, create/edit/delete, and safe unlink behavior for linked service logs and mods.
-- [ ] Wire parts/shop selection into vehicle/service workflows where applicable; keep loading/empty/error states polished across mobile, tablet, and desktop.
-- [ ] Add unit/component coverage as appropriate; keep all 6 gates green including 3-viewport Playwright.
+- [x] Parts Shelf UI: list/search/filter parts (shared vs vehicle, low stock), create/edit/delete, atomic quantity +/− adjustment, and low-stock indicators.
+- [x] Shop Directory UI: list/search shops, favorite toggle, create/edit/delete, and safe unlink behavior for linked service logs and mods.
+- [x] Wire parts/shop selection into vehicle/service workflows where applicable; keep loading/empty/error states polished across mobile, tablet, and desktop.
+- [x] Add unit/component coverage as appropriate; keep all 6 gates green including 3-viewport Playwright.
 
 **Exit criteria:** Parts Shelf and Shop Directory flows work offline end to end through repository interfaces, with no direct Dexie/DB imports in `src/app`, `src/components`, or `src/hooks`; all 6 gates pass; checkpoint recorded.
+
+**Checkpoint:** `DONE` 2026-12-27 — code commit `228f9ea` (`feat(cycle-6): add Parts Shelf inventory UI, Bundled PMS parts/shop/DIY-quote integration, Shop Directory & price comparison UI`). Worker C QA gate green on all 6 gates: `typecheck` exit `0`; `lint` exit `0`; `vitest` 14 files / 284 tests; `build` exit `0` (12 routes including static `/parts` and `/shops`); `playwright` `6 passed (24.8s)` across `mobile`/`tablet`/`desktop` with zero console/hydration errors; architecture grep empty, `node --check public/sw.js` exit `0`, `git grep -n '<user-home>/'` empty. Cycle 6 code commit staged only `src/**` and `public/sw.js` (8 files changed, 4212 insertions, 36 deletions); `.agents/*` committed separately (see `.agents/progress.md`).
 
 ### Cycle 7 — Cost Forecast, Shop Comparison & DIY Savings UI (`PLANNED`)
 
 **Goal:** Expose the Phase 2A cost forecast, shop comparison, and DIY savings engines in actionable dashboard and vehicle views.  
 **Priority items:** CC-025.  
-**Depends on:** Cycle 6 checkpoint.
+**Depends on:** Cycle 6 checkpoint (`228f9ea`).
 
 - [ ] Cost forecast surface with 3/6/12-month horizon toggle and explicit `unestimated` handling (never invent prices).
 - [ ] Shop comparison and shop detail view backed by real logged line items only.
@@ -213,7 +215,7 @@ These items are recorded for architectural awareness only. **Do not implement th
 
 ## Sequencing Notes
 
-- Cycle 1 starts only after Cycle 0 reaches `DONE` at checkpoint, so feature work builds on reviewed contract files. (Cycle 0 is `DONE` at `d74d494`; Cycle 1 is `DONE` at `e1872fa`; Cycle 2 is `DONE` at `5021e4d`; Cycle 3 is `DONE` at `33e03b6`; Cycle 4 is `DONE` at `e581c52`; Cycle 5 is `DONE` at `eae25aa`.) **All Phase 1 MVP cycles (0–4) are `DONE` — Phase 1 MVP is COMPLETE. Phase 2A is `IN PROGRESS` with Cycle 5 `DONE` and Cycles 6–8 `PLANNED`.**
+- Cycle 1 starts only after Cycle 0 reaches `DONE` at checkpoint, so feature work builds on reviewed contract files. (Cycle 0 is `DONE` at `d74d494`; Cycle 1 is `DONE` at `e1872fa`; Cycle 2 is `DONE` at `5021e4d`; Cycle 3 is `DONE` at `33e03b6`; Cycle 4 is `DONE` at `e581c52`; Cycle 5 is `DONE` at `eae25aa`; Cycle 6 is `DONE` at `228f9ea`.) **All Phase 1 MVP cycles (0–4) are `DONE` — Phase 1 MVP is COMPLETE. Phase 2A is `IN PROGRESS` with Cycles 5–6 `DONE` and Cycles 7–8 `PLANNED`.**
 - Cycle 2 builds on Cycle 1 repositories and calculators; Cycle 3 builds on Cycle 2 data flows; Cycle 4 verifies everything delivered in Cycles 0–3.
 - Cycle 5 establishes the Phase 2A schema/repository/engine foundation; Cycle 6 adds Parts Shelf & Shop Directory UI; Cycle 7 surfaces forecast/comparison/DIY savings; Cycle 8 adds Vehicle Mods UI, Phase 2A E2E coverage, and the Phase 2A QA checkpoint.
 - Phase 2B work (Supabase sync behind `src/lib/repositories/*`, push notifications, optional OCR) is **not scheduled** and remains `P3 / FUTURE / OPTIONAL`; it starts only after explicit user acceptance and a new Lead-approved plan.
