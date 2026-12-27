@@ -29,6 +29,7 @@ const CATEGORY_COLORS: Record<CostCategoryKey, string> = {
 };
 
 const FALLBACK_COLOR = '#64748b';
+const TOP_BAR_RADIUS: [number, number, number, number] = [4, 4, 0, 0];
 
 function numericValue(value: unknown): number {
   if (typeof value === 'number' && Number.isFinite(value)) return value;
@@ -99,6 +100,10 @@ interface CostAnalyticsSectionProps {
   settings: AppSettings;
   /** Present when the dashboard is scoped to a single vehicle; omitted for All Vehicles. */
   selectedVehicleName?: string;
+  /** Whether installed mods spend is folded into totals, charts, and categories. Defaults to false. */
+  includeMods?: boolean;
+  /** When provided, renders an accessible switch to include/exclude Mods & Upgrades. */
+  onToggleIncludeMods?: (next: boolean) => void;
 }
 
 /**
@@ -112,6 +117,8 @@ export function CostAnalyticsSection({
   summary,
   settings,
   selectedVehicleName,
+  includeMods = false,
+  onToggleIncludeMods,
 }: CostAnalyticsSectionProps) {
   const [chartsReady, setChartsReady] = useState(false);
 
@@ -128,8 +135,8 @@ export function CostAnalyticsSection({
 
   return (
     <section aria-labelledby="cost-analytics-heading" className="space-y-4 sm:space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
           <h2
             id="cost-analytics-heading"
             className="text-base font-semibold tracking-tight text-slate-900 sm:text-lg"
@@ -137,9 +144,52 @@ export function CostAnalyticsSection({
             Cost Analytics
           </h2>
           <p className="mt-0.5 text-sm text-slate-600">
-            Spending across maintenance, repairs, fuel, and paperwork — {scopeLabel}.
+            Spending across{' '}
+            {includeMods
+              ? 'maintenance, repairs, fuel, paperwork, and mods'
+              : 'maintenance, repairs, fuel, and paperwork'}{' '}
+            — {scopeLabel}.
           </p>
         </div>
+        {onToggleIncludeMods ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {summary.modsSpend > 0 ? (
+              <span
+                className={`cc-chip ${
+                  includeMods
+                    ? 'border-pink-200 bg-pink-50 text-pink-800'
+                    : 'border-slate-200 bg-slate-50 text-slate-600'
+                }`}
+              >
+                {includeMods
+                  ? 'Mods included'
+                  : `Mods excluded (${formatCurrency(summary.modsSpend, settings)})`}
+              </span>
+            ) : null}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={includeMods}
+              aria-label="Include Mods & Upgrades"
+              onClick={() => onToggleIncludeMods(!includeMods)}
+              className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-sky-300 hover:bg-sky-50 hover:text-sky-800"
+            >
+              <span
+                aria-hidden="true"
+                className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                  includeMods ? 'bg-pink-600' : 'bg-slate-300'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform ${
+                    includeMods ? 'translate-x-4' : 'translate-x-0.5'
+                  }`}
+                />
+              </span>
+              Include Mods &amp; Upgrades
+            </button>
+          </div>
+        ) : null}
       </div>
 
       {/* Spend KPIs */}
@@ -300,9 +350,19 @@ export function CostAnalyticsSection({
                     name="Paperwork"
                     stackId="spend"
                     fill={CATEGORY_COLORS.paperwork}
-                    radius={[4, 4, 0, 0]}
+                    radius={includeMods ? undefined : TOP_BAR_RADIUS}
                     maxBarSize={44}
                   />
+                  {includeMods ? (
+                    <Bar
+                      dataKey="mods"
+                      name="Mods & Upgrades"
+                      stackId="spend"
+                      fill={CATEGORY_COLORS.mods}
+                      radius={TOP_BAR_RADIUS}
+                      maxBarSize={44}
+                    />
+                  ) : null}
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -323,8 +383,8 @@ export function CostAnalyticsSection({
               <PieChartIcon className="h-6 w-6 text-slate-400" aria-hidden="true" />
               <p className="mt-2 text-sm font-medium text-slate-700">No category breakdown yet</p>
               <p className="mt-1 max-w-xs text-xs leading-5 text-slate-500">
-                Once you record a cost, this donut shows how your spend splits across the four
-                categories.
+                Once you record a cost, this donut shows how your spend splits across the{' '}
+                {includeMods ? 'five' : 'four'} categories.
               </p>
             </div>
           ) : (

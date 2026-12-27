@@ -43,6 +43,7 @@ interface MaintenanceFormState {
   vehicleId: string;
   name: string;
   category: MaintenanceCategory;
+  estimatedCost: string;
   intervalDistance: string;
   intervalMonths: string;
   lastDoneDate: string;
@@ -56,6 +57,7 @@ interface MaintenanceFormState {
 type MaintenanceErrorKey =
   | 'vehicleId'
   | 'name'
+  | 'estimatedCost'
   | 'interval'
   | 'intervalDistance'
   | 'intervalMonths'
@@ -69,6 +71,7 @@ type MaintenanceFormErrors = Partial<Record<MaintenanceErrorKey, string>>;
 
 function fieldId(key: string): string {
   if (key === 'interval') return 'maint-field-intervalDistance';
+  if (key === 'estimatedCost') return 'mnt-estimatedCost';
   return `maint-field-${key}`;
 }
 
@@ -82,6 +85,7 @@ function buildInitialState(
       vehicleId: item.vehicleId,
       name: item.name,
       category: item.category,
+      estimatedCost: item.estimatedCost != null ? String(item.estimatedCost) : '',
       intervalDistance: item.intervalDistance != null ? String(item.intervalDistance) : '',
       intervalMonths: item.intervalMonths != null ? String(item.intervalMonths) : '',
       lastDoneDate: item.lastDoneDate ?? '',
@@ -98,6 +102,7 @@ function buildInitialState(
     vehicleId: preferred?.id ?? vehicles[0]?.id ?? '',
     name: '',
     category: 'other',
+    estimatedCost: '',
     intervalDistance: '',
     intervalMonths: '',
     lastDoneDate: '',
@@ -124,6 +129,12 @@ function validateForm(state: MaintenanceFormState): MaintenanceFormErrors {
   const name = state.name.trim();
   if (!name) errors.name = 'Item name is required.';
   else if (name.length > 150) errors.name = 'Keep the name to 150 characters or fewer.';
+
+  const estimatedCost = parseOptionalNumber(state.estimatedCost);
+  if (estimatedCost !== null) {
+    if (Number.isNaN(estimatedCost)) errors.estimatedCost = 'Enter a valid number.';
+    else if (estimatedCost < 0) errors.estimatedCost = 'Estimated cost cannot be negative.';
+  }
 
   const distance = parseOptionalNumber(state.intervalDistance);
   if (distance !== null) {
@@ -286,6 +297,7 @@ export function MaintenanceItemModal({
       };
       if (key === 'vehicleId') clear('vehicleId');
       if (key === 'name') clear('name');
+      if (key === 'estimatedCost') clear('estimatedCost');
       if (key === 'category' || key === 'isActive') return previous;
       if (key === 'intervalDistance' || key === 'intervalMonths') {
         clear('intervalDistance');
@@ -321,6 +333,7 @@ export function MaintenanceItemModal({
     setSubmitting(true);
     submittingRef.current = true;
 
+    const estimatedCost = parseOptionalNumber(form.estimatedCost);
     const intervalDistance = parseOptionalNumber(form.intervalDistance);
     const intervalMonths = parseOptionalNumber(form.intervalMonths);
     const lastDoneOdometer = parseOptionalNumber(form.lastDoneOdometer);
@@ -330,6 +343,7 @@ export function MaintenanceItemModal({
     const payload = {
       name: form.name.trim(),
       category: form.category,
+      estimatedCost,
       intervalDistance,
       intervalMonths,
       lastDoneDate: form.lastDoneDate.trim() || null,
@@ -520,6 +534,33 @@ export function MaintenanceItemModal({
                 </label>
               </div>
             </div>
+
+            {/* Estimated cost */}
+            <FieldShell
+              id="mnt-estimatedCost"
+              label="Estimated Cost"
+              error={errors.estimatedCost}
+              hint="Used by Cost Forecast when set; otherwise falls back to historical average cost."
+              optional
+              className="max-w-md"
+            >
+              <input
+                id="mnt-estimatedCost"
+                type="number"
+                inputMode="decimal"
+                step="any"
+                min={0}
+                className="cc-input tabular-nums"
+                placeholder="e.g. 2500"
+                value={form.estimatedCost}
+                onChange={(event) => updateField('estimatedCost', event.target.value)}
+                aria-invalid={errors.estimatedCost ? true : undefined}
+                aria-describedby={
+                  errors.estimatedCost ? 'mnt-estimatedCost-error' : 'mnt-estimatedCost-hint'
+                }
+                disabled={submitting}
+              />
+            </FieldShell>
 
             {/* Intervals */}
             <fieldset className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">

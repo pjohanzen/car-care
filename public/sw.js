@@ -1,6 +1,6 @@
 /* Car Care — offline app-shell service worker (zero dependencies). */
 
-const CACHE_NAME = 'car-care-shell-v2';
+const CACHE_NAME = 'car-care-shell-v3';
 
 const APP_SHELL_ROUTES = [
   '/',
@@ -11,6 +11,7 @@ const APP_SHELL_ROUTES = [
   '/renewals',
   '/parts',
   '/shops',
+  '/forecast',
   '/settings',
 ];
 

@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
+  CalendarClock,
   CarFront,
   CheckCircle2,
   ChevronRight,
@@ -17,12 +18,15 @@ import {
 } from 'lucide-react';
 import { AppShell, PageHeader } from '@/components/layout/AppShell';
 import { CostAnalyticsSection } from '@/components/dashboard/CostAnalyticsSection';
+import { DiySavingsCard } from '@/components/dashboard/DiySavingsCard';
 import { VEHICLE_TYPE_META } from '@/components/garage/VehicleCard';
 import { EmptyState, ErrorNotice, LoadingRegion, Skeleton } from '@/components/ui/EmptyState';
 import { Badge, StatusBadge } from '@/components/ui/StatusBadge';
 import { useCarCareData } from '@/hooks/useCarCareData';
 import { computeCostAnalytics } from '@/lib/domain/cost-analytics';
-import { formatDistance, todayIsoDate } from '@/lib/domain/formatters';
+import { computeCostForecast, type CostForecastSummary } from '@/lib/domain/cost-forecast';
+import { computeDiySavings } from '@/lib/domain/diy-savings';
+import { formatCurrency, formatDistance, todayIsoDate } from '@/lib/domain/formatters';
 import { evaluateRenewal, evaluateVehicleMaintenance } from '@/lib/domain/reminder-engine';
 import type {
   AppSettings,
@@ -344,6 +348,126 @@ function EmptyGarage() {
   );
 }
 
+function ForecastPreviewCard({
+  forecast,
+  settings,
+}: {
+  forecast: CostForecastSummary;
+  settings: AppSettings;
+}) {
+  const maxMonthTotal = Math.max(
+    1,
+    ...forecast.monthlyBreakdown.map((bucket) => bucket.totalCost),
+  );
+  const hasItems = forecast.items.length > 0;
+
+  return (
+    <section
+      aria-labelledby="forecast-preview-heading"
+      className="cc-card flex min-w-0 flex-col p-4 sm:p-5"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+            <CalendarClock className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <h2
+              id="forecast-preview-heading"
+              className="text-base font-semibold tracking-tight text-slate-900"
+            >
+              Upcoming 6-Month Forecast
+            </h2>
+            <p className="mt-0.5 text-xs leading-5 text-slate-500">
+              Projected maintenance and renewal costs from your recorded estimates.
+            </p>
+          </div>
+        </div>
+        <Link
+          href="/forecast"
+          className="inline-flex min-h-[40px] shrink-0 items-center gap-0.5 rounded-lg px-2 text-sm font-semibold text-sky-700 hover:bg-sky-50 hover:text-sky-800"
+        >
+          Forecast
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
+      </div>
+
+      {hasItems ? (
+        <>
+          <div className="mt-4 rounded-xl border border-sky-200 bg-sky-50/70 p-3.5 sm:p-4">
+            <p className="text-[11px] font-semibold tracking-wide text-sky-700 uppercase">
+              Projected Spend
+            </p>
+            <p className="mt-1 text-2xl font-bold tracking-tight text-slate-900 tabular-nums sm:text-3xl">
+              {formatCurrency(forecast.totalProjectedSpend, settings)}
+            </p>
+            <p className="mt-0.5 text-xs leading-5 text-slate-600 tabular-nums">
+              {forecast.estimatedItemCount}{' '}
+              {forecast.estimatedItemCount === 1 ? 'item' : 'items'} estimated
+              {forecast.unestimatedItemCount > 0
+                ? ` · ${forecast.unestimatedItemCount} without an estimate`
+                : ''}
+            </p>
+          </div>
+
+          <ul
+            aria-label="Projected spend by month"
+            className="mt-3 grid grid-cols-6 gap-1.5 sm:gap-2"
+          >
+            {forecast.monthlyBreakdown.map((bucket) => {
+              const heightPct =
+                bucket.totalCost > 0
+                  ? Math.max(10, Math.round((bucket.totalCost / maxMonthTotal) * 100))
+                  : 0;
+              return (
+                <li
+                  key={bucket.monthKey}
+                  className="flex min-w-0 flex-col items-center justify-end gap-1"
+                >
+                  <div className="flex h-16 w-full items-end justify-center">
+                    {heightPct > 0 ? (
+                      <span
+                        className="w-full max-w-[28px] rounded-t-md bg-sky-600"
+                        style={{ height: `${heightPct}%` }}
+                        title={`${bucket.label}: ${formatCurrency(bucket.totalCost, settings)}`}
+                      />
+                    ) : (
+                      <span
+                        className="h-1 w-full max-w-[28px] rounded-full bg-slate-200"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </div>
+                  <span className="w-full truncate text-center text-[10px] text-slate-500 tabular-nums">
+                    {bucket.label}
+                  </span>
+                  <span className="sr-only">
+                    {formatCurrency(bucket.totalCost, settings)}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      ) : (
+        <div className="mt-4 flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-6 text-center">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+            <CalendarClock className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <p className="mt-2 text-sm font-medium text-slate-700">Nothing projected yet</p>
+          <p className="mt-1 max-w-sm text-xs leading-5 text-slate-500">
+            Add due dates or cost estimates to maintenance items and renewals to preview your next
+            six months.
+          </p>
+          <Link href="/forecast" className="cc-btn cc-btn-secondary mt-4 px-3.5 text-xs">
+            Open Forecast
+          </Link>
+        </div>
+      )}
+    </section>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Page
 // ---------------------------------------------------------------------------
@@ -355,7 +479,11 @@ export default function OverviewPage() {
     maintenanceItems,
     renewals,
     fuelLogs,
+    serviceLogs,
     serviceLogsWithDetails,
+    vehicleMods,
+    partsInventory,
+    shops,
     settings,
     isLoading,
     error,
@@ -363,6 +491,7 @@ export default function OverviewPage() {
   } = useCarCareData();
   const today = useMemo(() => todayIsoDate(), []);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
+  const [includeMods, setIncludeMods] = useState(false);
 
   // If the selected vehicle is archived or deleted, gracefully fall back to All Vehicles.
   const activeVehicle = useMemo(
@@ -403,6 +532,14 @@ export default function OverviewPage() {
     [activeVehicle, serviceLogsWithDetails],
   );
 
+  const scopedVehicleMods = useMemo(
+    () =>
+      activeVehicle
+        ? vehicleMods.filter((mod) => mod.vehicleId === activeVehicle.id)
+        : vehicleMods,
+    [activeVehicle, vehicleMods],
+  );
+
   const queue = useMemo(
     () => buildAttentionQueue(scopedVehicles, scopedMaintenanceItems, scopedRenewals, settings, today),
     [scopedVehicles, scopedMaintenanceItems, scopedRenewals, settings, today],
@@ -415,6 +552,8 @@ export default function OverviewPage() {
         serviceLogsWithDetails: scopedServiceLogsWithDetails,
         fuelLogs: scopedFuelLogs,
         renewals: scopedRenewals,
+        vehicleMods: scopedVehicleMods,
+        includeMods,
         vehicleId: activeVehicleId,
         asOfDateIso: today,
         trendMonths: 6,
@@ -424,6 +563,41 @@ export default function OverviewPage() {
       scopedServiceLogsWithDetails,
       scopedFuelLogs,
       scopedRenewals,
+      scopedVehicleMods,
+      includeMods,
+      activeVehicleId,
+      today,
+    ],
+  );
+
+  const diySavings = useMemo(
+    () =>
+      computeDiySavings({
+        vehicles: scopedVehicles,
+        serviceLogs,
+        vehicleId: activeVehicleId,
+      }),
+    [scopedVehicles, serviceLogs, activeVehicleId],
+  );
+
+  const costForecast = useMemo(
+    () =>
+      computeCostForecast({
+        vehicles: scopedVehicles,
+        maintenanceItems: scopedMaintenanceItems,
+        serviceLogsWithDetails: scopedServiceLogsWithDetails,
+        renewals: scopedRenewals,
+        settings,
+        horizonMonths: 6,
+        vehicleId: activeVehicleId,
+        asOfDateIso: today,
+      }),
+    [
+      scopedVehicles,
+      scopedMaintenanceItems,
+      scopedServiceLogsWithDetails,
+      scopedRenewals,
+      settings,
       activeVehicleId,
       today,
     ],
@@ -462,7 +636,11 @@ export default function OverviewPage() {
       ) : vehicles.length === 0 ? (
         <EmptyGarage />
       ) : (
-        <div className="space-y-6 sm:space-y-8">
+        <div
+          className="space-y-6 sm:space-y-8"
+          data-shop-count={shops.length}
+          data-parts-count={partsInventory.length}
+        >
           {/* Vehicle scope filter */}
           <section aria-labelledby="vehicle-scope-heading" className="print:hidden">
             <div className="flex flex-wrap items-center gap-2">
@@ -663,7 +841,15 @@ export default function OverviewPage() {
             summary={costAnalytics}
             settings={settings}
             selectedVehicleName={activeVehicle?.name}
+            includeMods={includeMods}
+            onToggleIncludeMods={setIncludeMods}
           />
+
+          {/* Savings & upcoming forecast */}
+          <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-2">
+            <DiySavingsCard summary={diySavings} settings={settings} />
+            <ForecastPreviewCard forecast={costForecast} settings={settings} />
+          </div>
 
           {/* Quick Garage grid */}
           <section aria-labelledby="overview-garage-heading">

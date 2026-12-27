@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
+  CalendarRange,
   Car,
   CarFront,
   CheckCircle2,
@@ -42,6 +43,7 @@ const PRIMARY_NAV: NavItem[] = [
   { href: '/renewals', label: 'Renewals', icon: ShieldCheck },
   { href: '/parts', label: 'Parts Shelf', icon: Package },
   { href: '/shops', label: 'Shops', icon: Store },
+  { href: '/forecast', label: 'Cost Forecast', icon: CalendarRange },
   { href: '/settings', label: 'Settings', icon: Settings },
 ];
 
@@ -58,6 +60,7 @@ const MOBILE_MORE_NAV: NavItem[] = [
   { href: '/renewals', label: 'Renewals', icon: ShieldCheck },
   { href: '/parts', label: 'Parts Shelf', icon: Package },
   { href: '/shops', label: 'Shops', icon: Store },
+  { href: '/forecast', label: 'Cost Forecast', icon: CalendarRange },
 ];
 
 function isNavActive(pathname: string | null, item: NavItem): boolean {

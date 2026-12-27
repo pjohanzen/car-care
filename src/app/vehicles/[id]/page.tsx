@@ -28,6 +28,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { QuickSpecsCard } from '@/components/garage/QuickSpecsCard';
 import { VEHICLE_TYPE_META } from '@/components/garage/VehicleCard';
 import { VehicleFormModal } from '@/components/garage/VehicleFormModal';
+import { VehicleModsSection } from '@/components/mods/VehicleModsSection';
 import { EmptyState, ErrorNotice, LoadingRegion, Skeleton } from '@/components/ui/EmptyState';
 import { Badge, StatusBadge } from '@/components/ui/StatusBadge';
 import { getErrorMessage, useVehicleDetails } from '@/hooks/useCarCareData';
@@ -500,8 +501,21 @@ function HubSkeleton() {
 // ---------------------------------------------------------------------------
 
 function VehicleHub({ vehicleId }: { vehicleId: string }) {
-  const { vehicle, spec, maintenanceItems, serviceLogs, fuelLogs, renewals, settings, isLoading, error, refresh } =
-    useVehicleDetails(vehicleId);
+  const {
+    vehicle,
+    spec,
+    maintenanceItems,
+    serviceLogs,
+    fuelLogs,
+    renewals,
+    attachments,
+    shops,
+    vehicleMods,
+    settings,
+    isLoading,
+    error,
+    refresh,
+  } = useVehicleDetails(vehicleId);
   const router = useRouter();
   const today = useMemo(() => todayIsoDate(), []);
 
@@ -920,6 +934,17 @@ function VehicleHub({ vehicleId }: { vehicleId: string }) {
           />
           <VehicleInfoCard vehicle={vehicle} />
         </div>
+      </div>
+
+      {/* Mods & Upgrades — separated from routine maintenance */}
+      <div className="mt-6">
+        <VehicleModsSection
+          vehicle={vehicle}
+          vehicleMods={vehicleMods}
+          shops={shops}
+          attachments={attachments.filter((attachment) => attachment.entityType === 'vehicle_mod')}
+          settings={settings}
+        />
       </div>
 
       {/* Edit modal */}
