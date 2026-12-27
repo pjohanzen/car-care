@@ -157,7 +157,7 @@
 |---|---|---|---|---|
 | `tsc` | `npx tsc --noEmit` | Zero TypeScript errors under strict configuration. | `PASS` | Exit code `0`; no output (zero type diagnostics). |
 | `lint` | `npm run lint` (`eslint .`) | Zero lint errors. | `PASS` | `> car-care@0.1.0 lint` / `> eslint .`; zero findings; `LINT_EXIT=0`. |
-| `vitest` | `npm run test` (`vitest run`) | Full unit suite executes and passes. | `PASS` | `RUN  v5.1.2 /Users/pjohanzen/Documents/stuff/Car care`; `Test Files  6 passed (6)`; `Tests  152 passed (152)`; `Start at  22:19:21`; `Duration  7.22s`; `TEST_EXIT=0`. |
+| `vitest` | `npm run test` (`vitest run`) | Full unit suite executes and passes. | `PASS` | `RUN  v5.1.2 <repo-root>`; `Test Files  6 passed (6)`; `Tests  152 passed (152)`; `Start at  22:19:21`; `Duration  7.22s`; `TEST_EXIT=0`. |
 | `build` | `npm run build` (`next build`) | Next.js production build completes successfully. | `PASS` | Next.js `16.5.3 (Turbopack)`; `Compiled successfully in 5.0s`; `Finished TypeScript in 6.8s`; `Generating static pages using 5 workers` `(9/9) in 552ms`; routes `/`, `/_not-found`, `/fuel`, `/garage`, `/maintenance`, `/renewals`, `/service`, `/settings` static (`○`), `/vehicles/[id]` dynamic (`ƒ`); `BUILD_EXIT=0`. |
 | `playwright` | Deferred (Cycles 3–4) | E2E specs exist before running Playwright gate. | `DEFERRED — NO E2E SPECS` | No `tests/e2e` specs exist yet; E2E remains scheduled for Cycles 3–4 per roadmap CC-017. Not a Cycle 1 gate. |
 
@@ -242,7 +242,7 @@
 |---|---|---|---|---|
 | `tsc` | `npx tsc --noEmit` | Zero TypeScript errors under strict configuration. | `PASS` | Exit code `0`; no output (zero type diagnostics). |
 | `lint` | `npm run lint` (`eslint .`) | Zero lint errors and zero warnings. | `PASS` | `> car-care@0.1.0 lint` / `> eslint .`; zero findings; `LINT_EXIT=0`. |
-| `vitest` | `npm run test` (`vitest run`) | Full unit suite executes and passes (10 files, 228 tests). | `PASS` | `RUN  v5.1.2 /Users/pjohanzen/Documents/stuff/Car care`; `Test Files  10 passed (10)`; `Tests  228 passed (228)`; `Start at  22:41:00`; `Duration  3.52s`; `TEST_EXIT=0`. |
+| `vitest` | `npm run test` (`vitest run`) | Full unit suite executes and passes (10 files, 228 tests). | `PASS` | `RUN  v5.1.2 <repo-root>`; `Test Files  10 passed (10)`; `Tests  228 passed (228)`; `Start at  22:41:00`; `Duration  3.52s`; `TEST_EXIT=0`. |
 | `build` | `npm run build` (`next build`) | Next.js production build completes successfully. | `PASS` | Next.js `16.5.3 (Turbopack)`; `✓ Compiled successfully in 1609ms`; `Finished TypeScript in 3.4s`; `Generating static pages using 5 workers (9/9) in 395ms`; routes `/`, `/_not-found`, `/fuel`, `/garage`, `/maintenance`, `/renewals`, `/service`, `/settings` static (`○`), `/vehicles/[id]` dynamic (`ƒ`); `BUILD_EXIT=0`. |
 | `playwright` | Deferred (Cycles 3–4) | E2E specs exist before running Playwright gate. | `DEFERRED — NO E2E SPECS` | No `tests/e2e` specs exist yet; E2E remains scheduled for Cycles 3–4 per roadmap CC-017. Not a Cycle 2 gate. |
 
@@ -324,7 +324,7 @@
 |---|---|---|---|---|
 | `tsc` | `npx tsc --noEmit` | Zero TypeScript errors under strict configuration. | `PASS` | Exit code `0`; no output (zero type diagnostics). |
 | `lint` | `npm run lint` (`eslint .`) | Zero lint errors and zero warnings. | `PASS` | `> car-care@0.1.0 lint` / `> eslint .`; zero findings; `LINT_EXIT=0`. |
-| `vitest` | `npm run test` (`vitest run`) | Full unit suite executes and passes (11 files, 239 tests). | `PASS` | `RUN  v5.1.2 /Users/pjohanzen/Documents/stuff/Car care`; `Test Files  11 passed (11)`; `Tests  239 passed (239)`; `Start at  22:57:35`; `Duration  5.08s (environment 84%, tests 8%, import 7%, transform 1%, worker 1%)`; `TEST_EXIT=0`. |
+| `vitest` | `npm run test` (`vitest run`) | Full unit suite executes and passes (11 files, 239 tests). | `PASS` | `RUN  v5.1.2 <repo-root>`; `Test Files  11 passed (11)`; `Tests  239 passed (239)`; `Start at  22:57:35`; `Duration  5.08s (environment 84%, tests 8%, import 7%, transform 1%, worker 1%)`; `TEST_EXIT=0`. |
 | `build` | `npm run build` (`next build`) | Next.js production build completes successfully; `/vehicles/[id]/passport` builds alongside all other routes. | `PASS` | Next.js `16.5.3 (Turbopack)`; `✓ Compiled successfully in 1120ms`; `Finished TypeScript in 4.6s`; `✓ Generating static pages using 5 workers (9/9) in 413ms`; routes `/`, `/_not-found`, `/fuel`, `/garage`, `/maintenance`, `/renewals`, `/service`, `/settings` static (`○`), `/vehicles/[id]` and `/vehicles/[id]/passport` dynamic (`ƒ`); `BUILD_EXIT=0`. |
 | `playwright` | Deferred (Cycle 4) | E2E specs exist before running Playwright gate. | `DEFERRED — NO E2E SPECS (Cycle 4)` | No `tests/e2e` specs exist yet; E2E across mobile `390x844`, tablet `768x1024`, and desktop `1440x900` is scheduled for Cycle 4 per roadmap CC-017. Not a Cycle 3 gate. |
 
@@ -406,7 +406,7 @@
 |---|---|---|---|---|
 | `tsc` | `npx tsc --noEmit` | Zero TypeScript errors under strict configuration. | `PASS` | Exit code `0`; no output (zero type diagnostics). Covers `tests/e2e/car-care.spec.ts` via `tsconfig.json` `**/*.ts`. |
 | `lint` | `npm run lint` (`eslint .`) | Zero lint errors and zero warnings. | `PASS` | `> car-care@0.1.0 lint` / `> eslint .`; zero findings; `LINT_EXIT=0`. |
-| `vitest` | `npm run test` (`vitest run`) | Full unit suite executes and passes (11 files, 239 tests). | `PASS` | `RUN  v5.1.2 /Users/pjohanzen/Documents/stuff/Car care`; `Test Files  11 passed (11)`; `Tests  239 passed (239)`; `Duration  2.95s (environment 80%, tests 9%, import 9%, transform 1%)`; `TEST_EXIT=0`. |
+| `vitest` | `npm run test` (`vitest run`) | Full unit suite executes and passes (11 files, 239 tests). | `PASS` | `RUN  v5.1.2 <repo-root>`; `Test Files  11 passed (11)`; `Tests  239 passed (239)`; `Duration  2.95s (environment 80%, tests 9%, import 9%, transform 1%)`; `TEST_EXIT=0`. |
 | `build` | `npm run build` (`next build`) | Next.js production build completes successfully (all 10 routes). | `PASS` | Next.js `16.5.3 (Turbopack)`; `✓ Compiled successfully in 1096ms`; `Finished TypeScript in 1912ms`; `✓ Generating static pages using 5 workers (9/9) in 224ms`; routes `/`, `/_not-found`, `/fuel`, `/garage`, `/maintenance`, `/renewals`, `/service`, `/settings` static (`○`), `/vehicles/[id]` and `/vehicles/[id]/passport` dynamic (`ƒ`); `BUILD_EXIT=0`. |
 | `playwright` | `npx playwright test` (3 projects: `mobile` 390×844, `tablet` 768×1024, `desktop` 1440×900; production webServer `npm run start -- --port 3100 --hostname 127.0.0.1`) | All E2E tests pass on all 3 viewport projects with zero console/page/hydration errors. | `PASS` | `Running 6 tests using 3 workers`; `✓ 2 [mobile] Test 2 (3.5s)`; `✓ 1 [mobile] Test 1 (7.4s)`; `✓ 4 [tablet] Test 2 (2.5s)`; `✓ 3 [tablet] Test 1 (7.6s)`; `✓ 5 [desktop] Test 2 (2.0s)`; `✓ 6 [desktop] Test 1 (5.4s)`; `6 passed (16.5s)`; `PW_EXIT=0`. Per-viewport counts: `mobile` 2/2 passed, `tablet` 2/2 passed, `desktop` 2/2 passed. |
 
@@ -434,7 +434,7 @@ $ npm run test
 > vitest run
 
 
- RUN  v5.1.2 /Users/pjohanzen/Documents/stuff/Car care
+ RUN  v5.1.2 <repo-root>
 
 
  Test Files  11 passed (11)
