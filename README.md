@@ -22,6 +22,10 @@ An offline-first, installable web app for tracking vehicle maintenance, bundled 
 - **Overview dashboard** — cross-garage Due Next queue for overdue and due-soon maintenance and renewals, spend KPIs (Month, Year, Lifetime, Cost per Distance), and Recharts monthly stacked spend and category breakdown charts. Filterable to a single vehicle.
 - **Portable data without lock-in** — full JSON backup and Zod-validated restore (attachments serialized as base64), RFC-4180 CSV exports for service history, fuel logs, and renewals, RFC-5545 `.ics` upcoming reminder export, and a print-optimized Service Passport at `/vehicles/[id]/passport` with `@media print` styling.
 - **Offline-first installable PWA** — web app manifest, dependency-free service worker with app-shell and route caching, responsive desktop sidebar, mobile bottom navigation, a Quick Log sheet, and dedicated empty states. Fresh installs start with an empty garage; sample data is opt-in via **Settings → Load Sample Garage**.
+- **DIY Parts Shelf (Garage Inventory)** — vehicle-scoped or garage-wide spare parts with stock levels, low-stock threshold alerts, unit costs, Quick Spec linking, inline stock controls, and atomic stock deduction inside the Bundled PMS visit logger that prevents negative stock.
+- **Shop & Mechanic Directory + Price Comparison** — saved shop profiles with favorites, visit history, active warranty tracking, 1-click saving of plain-text shop names, and real logged cost comparisons across shops and DIY per task.
+- **Upcoming Cost Forecast (3 / 6 / 12 Months)** — projects upcoming maintenance and renewal costs strictly from user-entered estimates, historical averages, and renewal fees, explicitly flagging unestimated items instead of inventing market prices, with inline quick-set estimates and a Recharts monthly stacked breakdown.
+- **Mods / Upgrades Log & DIY Savings Tracker** — per-vehicle aftermarket mods log (`installed`, `planned`, `removed`, optional receipts) kept separate from routine maintenance with an explicit dashboard include/exclude toggle, plus real DIY savings calculated strictly from DIY visits with comparable shop quotes.
 
 ## Tech Stack and Architecture
 
@@ -42,8 +46,9 @@ An offline-first, installable web app for tracking vehicle maintenance, bundled 
 **Architecture notes**
 
 - **Repository boundary:** All persistence goes through async contracts in [`src/lib/repositories/interfaces.ts`](src/lib/repositories/interfaces.ts) (`IVehicleRepository`, `IServiceLogRepository`, and so on). UI components and hooks obtain repositories only from [`src/lib/repositories/index.ts`](src/lib/repositories/index.ts) and never import Dexie directly, keeping a future Supabase or remote adapter swappable.
-- **Dexie v4 store:** [`src/lib/db/dexie.ts`](src/lib/db/dexie.ts) defines a schema-versioned IndexedDB database with 9 tables: `vehicles`, `vehicleSpecs`, `maintenanceItems`, `serviceLogs`, `serviceLogItems`, `fuelLogs`, `renewals`, `attachments`, and `appSettings`. Composite indexes back common queries, and attachment records are transparently hydrated to `Blob`s on read. Multi-record mutations (bundled visits, backup restore, deletes) run in atomic Dexie transactions.
-- **Pure domain engines:** Reminder evaluation ([`reminder-engine.ts`](src/lib/domain/reminder-engine.ts)), fuel efficiency ([`fuel-calculator.ts`](src/lib/domain/fuel-calculator.ts)), cost analytics ([`cost-analytics.ts`](src/lib/domain/cost-analytics.ts)), presets, LTO scheduling, CSV/JSON/ICS serialization, and attachment validation are framework-agnostic TypeScript modules under `src/lib/domain/`. Date math is calendar-date based in UTC to avoid DST and timezone drift.
+- **Dexie v4 store:** [`src/lib/db/dexie.ts`](src/lib/db/dexie.ts) defines a schema-versioned IndexedDB database with 12 tables across schema v2 (an additive migration from v1): `vehicles`, `vehicleSpecs`, `maintenanceItems`, `serviceLogs`, `serviceLogItems`, `fuelLogs`, `renewals`, `attachments`, `appSettings`, `partsInventory`, `shops`, and `vehicleMods`. Composite indexes back common queries, and attachment records are transparently hydrated to `Blob`s on read. Multi-record mutations (bundled visits, stock deduction, backup restore, deletes) run in atomic Dexie transactions.
+- **Pure domain engines:** Reminder evaluation ([`reminder-engine.ts`](src/lib/domain/reminder-engine.ts)), fuel efficiency ([`fuel-calculator.ts`](src/lib/domain/fuel-calculator.ts)), cost analytics ([`cost-analytics.ts`](src/lib/domain/cost-analytics.ts)), upcoming cost forecasting ([`cost-forecast.ts`](src/lib/domain/cost-forecast.ts)), shop price comparison ([`shop-comparison.ts`](src/lib/domain/shop-comparison.ts)), DIY savings ([`diy-savings.ts`](src/lib/domain/diy-savings.ts)), presets, LTO scheduling, CSV/JSON/ICS serialization, and attachment validation are framework-agnostic TypeScript modules under `src/lib/domain/`. Date math is calendar-date based in UTC to avoid DST and timezone drift.
+- **Backup schema versioning:** JSON backups are written in Schema v2 (including parts inventory, shops, and vehicle mods), and restore accepts both Schema v2 and legacy Schema v1 backups for backward-compatible imports.
 - **Runtime validation:** [`src/lib/validation/schemas.ts`](src/lib/validation/schemas.ts) mirrors the domain contracts with Zod and validates persisted entities, form inputs, backups, and bundled visits at the boundaries.
 
 ## Getting Started
@@ -63,7 +68,7 @@ npm install
 
 **Environment variables**
 
-None. Phase 1 runs fully locally in the browser, so no `.env` file or API keys are needed.
+None. Car Care runs fully locally in the browser, so no `.env` file or API keys are needed.
 
 **Run locally**
 
@@ -90,16 +95,17 @@ Fresh installs start empty by design. To explore with demo records, open **Setti
 src/
   app/                 Next.js App Router pages
                        /, /garage, /maintenance, /service, /fuel,
-                       /renewals, /settings, /vehicles/[id],
-                       /vehicles/[id]/passport
+                       /renewals, /parts, /shops, /forecast, /settings,
+                       /vehicles/[id], /vehicles/[id]/passport
   components/          UI by feature area (layout, dashboard, garage,
-                       maintenance, service, fuel, renewals, settings,
-                       pwa, ui)
+                       maintenance, service, fuel, renewals, parts,
+                       shops, mods, settings, pwa, ui)
   hooks/               Data hooks (useCarCareData, useVehicleDetails)
   lib/
     db/                Dexie schema and database handle
-    domain/            Pure engines: reminders, fuel, costs, presets,
-                       LTO helper, exporters, ICS, attachments, formatters
+    domain/            Pure engines: reminders, fuel, costs, cost forecast,
+                       shop comparison, DIY savings, presets, LTO helper,
+                       exporters, ICS, attachments, formatters
     repositories/      Repository interfaces, Dexie implementation,
                        change notifications, sample garage seed
     validation/        Zod schemas and parsers
@@ -111,7 +117,8 @@ public/
 tests/
   unit/                 Vitest suites for domain engines, exporters,
                         contracts, and Dexie repositories
-  e2e/                  Playwright end-to-end spec
+  e2e/                  Playwright end-to-end specs covering Phase 1 and
+                        Phase 2A flows
 ```
 
 ## Scripts and Quality Checks
@@ -131,7 +138,7 @@ tests/
 
 ## Roadmap (Planned)
 
-The following are **Planned / Future (Phase 2)** and are **not yet implemented**:
+The following are **Planned / Future (Phase 2B)** and are **not yet implemented**:
 
 - Supabase authentication and cloud sync behind the existing repository interfaces.
 - Push notifications for due and overdue reminders.
